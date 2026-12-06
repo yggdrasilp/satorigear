@@ -1,8 +1,23 @@
 import { Character } from "../constants/character.ts";
 import { isAsciiDigit, isAsciiLetter, isAsciiPunctuation } from "../profile/utils.ts";
-import { entities } from "./entities.ts";
+import { buckets } from "./entities.ts";
+
+type EntityBucket = Record<string, string | undefined>;
 
 const numeric = /&#(?:x[0-9a-f]{1,6}|\d{1,7});/iy;
+const entities: EntityBucket[] = [];
+
+function createEntityBucket(index: number): EntityBucket {
+  const bucket: EntityBucket = { __proto__: null as never };
+  const raw = buckets[index];
+  if (raw) {
+    const fields = raw.split(" ");
+    for (let i = 0; i < fields.length; i += 2) {
+      bucket[fields[i]] = fields[i + 1];
+    }
+  }
+  return bucket;
+}
 
 export function characterReferenceEnd(source: string, start: number): number {
   const first = source.charCodeAt(start + 1);
@@ -27,8 +42,14 @@ export function characterReferenceEnd(source: string, start: number): number {
 
 /** Decodes a reference whose full extent, including its semicolon, is known. */
 export function decodeReference(source: string, start: number, end: number): string | undefined {
-  if (source.charCodeAt(start + 1) !== Character.NumberSign) {
-    return entities[source.slice(start + 1, end - 1)];
+  const first = source.charCodeAt(start + 1);
+  if (first !== Character.NumberSign) {
+    const index = first - Character.LatinCapitalLetterA;
+    if (index < 0 || index >= buckets.length) {
+      return;
+    }
+    entities[index] ??= createEntityBucket(index);
+    return entities[index][source.slice(start + 2, end - 1)];
   }
   const hex = (source.charCodeAt(start + 2) | 32) === Character.LatinSmallLetterX;
   const radix = hex ? 16 : 10;
