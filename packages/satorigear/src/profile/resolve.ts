@@ -121,8 +121,13 @@ function matchedReferenceEnd(
     return -1;
   }
   const end = inlineTokenEnd(tokens, close);
-  referenceTail.lastIndex = end;
-  let suffixEnd = referenceTail.test(source) ? referenceTail.lastIndex : -1;
+  let suffixEnd = -1;
+  if (source.charCodeAt(end) === Character.LeftSquareBracket) {
+    referenceTail.lastIndex = end;
+    if (referenceTail.test(source)) {
+      suffixEnd = referenceTail.lastIndex;
+    }
+  }
   let identifier = suffixEnd > end + 2 ? referenceIdentifier(source.slice(end + 1, suffixEnd - 1)) : "";
   if (!identifier) {
     if (suffixEnd !== end + 2) {
