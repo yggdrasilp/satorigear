@@ -11,11 +11,11 @@ const defaultParser = createParser();
 
 describe("attributes", () => {
   it("attaches attributes to structured inline nodes", () => {
-    expect(parser.parse("**strong**{.bold} [link](url){target=_blank} `code`{lang=ts}\n").children[0])
+    expect(parser.parse("**strong**{.bold :hidden} [link](url){target=_blank} `code`{lang=ts}\n").children[0])
       .toMatchObject({
         type: "paragraph",
         children: [
-          { type: "strong", attributes: { class: "bold" } },
+          { type: "strong", attributes: { class: "bold", ":hidden": "true" } },
           { type: "text", value: " " },
           { type: "link", attributes: { target: "_blank" } },
           { type: "text", value: " " },

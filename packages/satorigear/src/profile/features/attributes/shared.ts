@@ -120,10 +120,7 @@ function scanAttributes(
     }
 
     const nameStart = offset;
-    let code = source.charCodeAt(offset);
-    if (code === Character.Colon) {
-      code = source.charCodeAt(++offset);
-    }
+    let code = marker === Character.Colon ? source.charCodeAt(++offset) : marker;
     if (!isAsciiLetter(code) && code !== Character.LowLine) {
       return;
     }
@@ -147,7 +144,7 @@ function scanAttributes(
         const name = source.slice(nameStart, nameEnd);
         assignAttribute(
           attributes,
-          code === Character.Colon ? name : `:${name}`,
+          marker === Character.Colon ? name : `:${name}`,
           "true",
         );
       }
