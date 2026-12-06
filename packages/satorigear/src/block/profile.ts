@@ -69,60 +69,37 @@ export interface BlockProfile {
   interrupt: BlockInterrupt;
 }
 
-function composeStarts(starts: readonly BlockStart[]): BlockStart | undefined {
-  let chain: BlockStart | undefined;
-  for (let index = starts.length - 1; index >= 0; index--) {
-    const start = starts[index];
-    const next = chain;
-    chain = next
-      ? (source, lines, tokens, index, offset, context) => (
-        start(source, lines, tokens, index, offset, context) ?? next(source, lines, tokens, index, offset, context)
-      )
-      : start;
-  }
-  return chain;
+function prependStart(start: BlockStart, next: BlockStart | undefined): BlockStart {
+  return next
+    ? (source, lines, tokens, index, offset, context) => (
+      start(source, lines, tokens, index, offset, context) ?? next(source, lines, tokens, index, offset, context)
+    )
+    : start;
 }
 
-function composeUnwraps(unwraps: BlockUnwrap[]): BlockUnwrap | undefined {
-  let chain: BlockUnwrap | undefined;
-  for (let index = unwraps.length - 1; index >= 0; index--) {
-    const unwrap = unwraps[index];
-    const next = chain;
-    chain = next
-      ? (source, lines, index, offset) => (
-        unwrap(source, lines, index, offset) ?? next(source, lines, index, offset)
-      )
-      : unwrap;
-  }
-  return chain;
+function prependUnwrap(unwrap: BlockUnwrap, next: BlockUnwrap | undefined): BlockUnwrap {
+  return next
+    ? (source, lines, index, offset) => (
+      unwrap(source, lines, index, offset) ?? next(source, lines, index, offset)
+    )
+    : unwrap;
 }
 
-function composeInterrupts(interrupts: BlockInterrupt[][]): BlockInterrupt {
-  const chains = interrupts.map((candidates) => {
-    let chain: BlockInterrupt | undefined;
-    for (let index = candidates.length - 1; index >= 0; index--) {
-      const start = candidates[index];
-      const next = chain;
-      chain = next
-        ? (source, lines, index, offset) => (
-          start(source, lines, index, offset) || next(source, lines, index, offset)
-        )
-        : start;
-    }
-    return chain;
-  });
-  return (source, lines, index, offset) => {
-    return offset >= 0 && chains[source.charCodeAt(offset)]?.(source, lines, index, offset) || false;
-  };
+function prependInterrupt(interrupt: BlockInterrupt, next: BlockInterrupt | undefined): BlockInterrupt {
+  return next
+    ? (source, lines, index, offset) => (
+      interrupt(source, lines, index, offset) || next(source, lines, index, offset)
+    )
+    : interrupt;
 }
 
 export function createBlockProfile(features: readonly BlockFeature[]): BlockProfile {
   const builds: (BlockNodeBuilder | undefined)[] = [];
   const decorators: BlockDecoratorRegistration[] = [];
-  const fallbacks: BlockStart[] = [];
-  const interrupts: BlockInterrupt[][] = [];
-  const unwraps: BlockUnwrap[][] = [];
-  const starts: BlockStart[][] = [];
+  let fallback: BlockStart | undefined;
+  const interrupts: (BlockInterrupt | undefined)[] = [];
+  const unwraps: (BlockUnwrap | undefined)[] = [];
+  const starts: (BlockStart | undefined)[] = [void 0];
 
   builds[BlockKind.DirectNode] = (token, context) => {
     const tokens = context.structure.tokens;
@@ -144,18 +121,26 @@ export function createBlockProfile(features: readonly BlockFeature[]): BlockProf
     if (feature.decorators) {
       decorators.push(...feature.decorators);
     }
+  }
+
+  // Prepending in reverse registration order preserves rule priority.
+  for (let i = features.length - 1; i >= 0; i--) {
+    const feature = features[i];
     if (feature.fallbacks) {
-      fallbacks.push(...feature.fallbacks);
+      for (let i = feature.fallbacks.length - 1; i >= 0; i--) {
+        fallback = prependStart(feature.fallbacks[i], fallback);
+      }
     }
     if (feature.starts) {
-      for (const registration of feature.starts) {
+      for (let j = feature.starts.length - 1; j >= 0; j--) {
+        const registration = feature.starts[j];
         for (const code of registration.codes) {
-          (starts[code] ??= []).push(registration.start);
+          starts[code + 1] = prependStart(registration.start, starts[code + 1]);
           if (registration.unwrap) {
-            (unwraps[code] ??= []).push(registration.unwrap);
+            unwraps[code] = prependUnwrap(registration.unwrap, unwraps[code]);
           }
           if (registration.interrupt) {
-            (interrupts[code] ??= []).push(registration.interrupt);
+            interrupts[code] = prependInterrupt(registration.interrupt, interrupts[code]);
           }
         }
       }
@@ -174,14 +159,15 @@ export function createBlockProfile(features: readonly BlockFeature[]): BlockProf
     }
   }
 
+  // Spread materializes missing codes as undefined in the dispatch tables.
+  const chains = [...interrupts];
   return {
     builds,
-    starts: Array.from({ length: starts.length + 1 }, (val, index) => {
-      const candidates = starts[index - 1];
-      return candidates && composeStarts(candidates);
-    }),
-    unwraps: unwraps.map(composeUnwraps),
-    fallback: composeStarts(fallbacks),
-    interrupt: composeInterrupts(interrupts),
+    starts: [...starts],
+    unwraps: [...unwraps],
+    fallback,
+    interrupt: (source, lines, index, offset) => (
+      offset >= 0 && chains[source.charCodeAt(offset)]?.(source, lines, index, offset) || false
+    ),
   };
 }
