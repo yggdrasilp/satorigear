@@ -24,12 +24,17 @@ function createMasks(chars: string): Uint8Array {
   }
   // Bit 1 represents the earlier byte of the pair, bit 0 the later byte.
   masks = new Uint8Array(65536);
+  const row = new Uint8Array(256).fill(1);
   for (let i = 0; i < chars.length; i++) {
     const marker = chars.charCodeAt(i);
-    for (let byte = 0; byte < 256; byte++) {
-      masks[byte << 8 | marker] |= 2;
-      masks[marker << 8 | byte] |= 1;
-    }
+    masks[marker] = 2;
+    row[marker] = 3;
+  }
+  for (let size = 256; size < masks.length; size *= 2) {
+    masks.copyWithin(size, 0, size);
+  }
+  for (let i = 0; i < chars.length; i++) {
+    masks.set(row, chars.charCodeAt(i) << 8);
   }
   cacheMasks.set(chars, masks);
   return masks;
