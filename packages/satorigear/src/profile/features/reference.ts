@@ -1,6 +1,6 @@
 import { type BlockLines, isBlankLine, trimLineWhitespaceStart } from "../../block/lines.ts";
 import { Character } from "../../constants/character.ts";
-import { decodeString } from "../../inline/decode.ts";
+import { decodeEntities, decodeString } from "../../inline/decode.ts";
 import { maximumLabelUnits, referenceIdentifier } from "../utils.ts";
 import { decodeLinkTitle } from "./link.ts";
 import type { BlockStart } from "../../block/profile.ts";
@@ -18,8 +18,8 @@ interface TitleMatch {
   title: string | undefined;
 }
 
-const labelHead = /[^[\]\\\r\n]*/y;
-const destinationHead = /[^\\() \t\r\n]+/y;
+const labelBoundary = /.*?[[\]\\\r\n]/sy;
+const destinationBoundary = /.*?[\\() \t\r\n]/sy;
 
 function titleCloser(code: number): number {
   return code === Character.LeftParenthesis
@@ -194,9 +194,8 @@ function scanTitle(
 const linkDefinitionStart: BlockStart = (source, lines, tokens, start, contentOffset, context) => {
   const labelStart = contentOffset + 1;
   const firstLineEnd = lines.end(start);
-  labelHead.lastIndex = labelStart;
-  labelHead.test(source);
-  const stop = labelHead.lastIndex;
+  labelBoundary.lastIndex = labelStart;
+  const stop = labelBoundary.test(source) ? labelBoundary.lastIndex - 1 : firstLineEnd;
 
   let label: string;
   let lineIndex = start;
@@ -218,7 +217,7 @@ const linkDefinitionStart: BlockStart = (source, lines, tokens, start, contentOf
       lines,
       start,
       labelStart,
-      Math.min(stop, firstLineEnd),
+      stop,
       context,
     );
     if (!match) {
@@ -251,6 +250,7 @@ const linkDefinitionStart: BlockStart = (source, lines, tokens, start, contentOf
   }
 
   let destination: string;
+  let isDestinationPlain = false;
   if (source.charCodeAt(offset) === Character.LessThanSign) {
     const end = scanAngleDestination(source, offset, lineEnd);
     if (end < 0) {
@@ -260,12 +260,14 @@ const linkDefinitionStart: BlockStart = (source, lines, tokens, start, contentOf
     offset = end;
   }
   else {
-    destinationHead.lastIndex = offset;
-    let end = destinationHead.test(source) ? Math.min(destinationHead.lastIndex, lineEnd) : offset;
+    destinationBoundary.lastIndex = offset;
+    let end = destinationBoundary.test(source) ? destinationBoundary.lastIndex - 1 : lineEnd;
+    isDestinationPlain = true;
     if (end < lineEnd) {
       const code = source.charCodeAt(end);
       if (code !== Character.Space && code !== Character.CharacterTabulation) {
         end = scanBalancedDestination(source, end, lineEnd);
+        isDestinationPlain = false;
       }
     }
     // Empty and unbalanced destinations are both rejected here.
@@ -300,8 +302,8 @@ const linkDefinitionStart: BlockStart = (source, lines, tokens, start, contentOf
     node: {
       type: "definition",
       identifier,
-      label: decodeString(label),
-      url: decodeString(destination),
+      label: stopCode === Character.RightSquareBracket ? decodeEntities(label) : decodeString(label),
+      url: isDestinationPlain ? decodeEntities(destination) : decodeString(destination),
       title: title === void 0 ? null : decodeLinkTitle(title),
       position: void 0,
     },
