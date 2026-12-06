@@ -1,5 +1,4 @@
 import { Character } from "../constants/character.ts";
-import { isAsciiPunctuation, isAsciiWhitespace } from "../profile/utils.ts";
 
 export const enum BoundaryFlag {
   None = 0,
@@ -12,44 +11,44 @@ export const enum BoundaryFlag {
 
 const punctuation = /\p{P}/uy;
 const symbol = /\p{S}/uy;
-// Derived from `markdown-cjk-friendly` (Unicode 18 EAW W/F/H sans Emoji_Presentation + Script=Hangul).
-const characters = [
-  String.raw`\u1100-\u11FF\u20A9\u2329\u232A\u2630-\u2637\u268A-\u268F\u2E80-\u2E99\u2E9B-\u2EF3\u2F00-\u2FD5`,
-  String.raw`\u2FF0-\u303E\u3041-\u3096\u309B-\u30FF\u3105-\u312F\u3131-\u318E\u3190-\u31E5\u31EF-\u321E`,
-  String.raw`\u3220-\u3247\u3250-\uA48C\uA490-\uA4C6\uA960-\uA97C\uAC00-\uD7A3\uD7B0-\uD7C6\uD7CB-\uD7FB`,
-  String.raw`\uF900-\uFAFF\uFE10-\uFE19\uFE30-\uFE52\uFE54-\uFE66\uFE68-\uFE6B\uFF01-\uFFBE\uFFC2-\uFFC7`,
-  String.raw`\uFFCA-\uFFCF\uFFD2-\uFFD7\uFFDA-\uFFDC\uFFE0-\uFFE6\uFFE8-\uFFEE`,
-  String.raw`\u{16FE0}-\u{16FE4}\u{16FF0}-\u{16FF6}\u{17000}-\u{18CDA}\u{18CFF}-\u{18D20}\u{18D80}-\u{18DF2}`,
-  String.raw`\u{18E00}-\u{19191}\u{191A0}-\u{191D2}\u{1AFF0}-\u{1AFF3}\u{1AFF5}-\u{1AFFB}\u{1AFFD}\u{1AFFE}`,
-  String.raw`\u{1B000}-\u{1B128}\u{1B132}\u{1B150}-\u{1B152}\u{1B155}\u{1B164}-\u{1B168}\u{1B170}-\u{1B2FB}`,
-  String.raw`\u{1D300}-\u{1D356}\u{1D360}-\u{1D376}\u{1F1AE}\u{1F200}\u{1F202}\u{1F210}-\u{1F219}`,
-  String.raw`\u{1F21B}-\u{1F22E}\u{1F230}\u{1F231}\u{1F237}\u{1F23B}`,
-  String.raw`\u{1F240}-\u{1F248}\u{1F260}-\u{1F265}\u{1F7DA}\u{20000}-\u{3FFFD}`,
-].join("");
-const eastAsians = new RegExp(`[${characters}]`, "uy");
 
-const boundaryAscii = Uint8Array.from({ length: 128 }, (item, code) => {
-  if (isAsciiWhitespace(code)) {
-    return BoundaryFlag.Whitespace;
-  }
-  if (!isAsciiPunctuation(code)) {
-    return BoundaryFlag.None;
-  }
-  switch (code) {
-    case Character.DollarSign:
-    case Character.PlusSign:
-    case Character.LessThanSign:
-    case Character.EqualsSign:
-    case Character.GreaterThanSign:
-    case Character.CircumflexAccent:
-    case Character.GraveAccent:
-    case Character.VerticalLine:
-    case Character.Tilde:
-      return BoundaryFlag.Symbol;
-    default:
-      return BoundaryFlag.Punctuation;
-  }
-});
+function createEastAsians(): RegExp {
+  // Derived from `markdown-cjk-friendly` (Unicode 18 EAW W/F/H sans Emoji_Presentation + Script=Hangul).
+  const characters = [
+    String.raw`\u1100-\u11FF\u20A9\u2329\u232A\u2630-\u2637\u268A-\u268F\u2E80-\u2E99\u2E9B-\u2EF3\u2F00-\u2FD5`,
+    String.raw`\u2FF0-\u303E\u3041-\u3096\u309B-\u30FF\u3105-\u312F\u3131-\u318E\u3190-\u31E5\u31EF-\u321E`,
+    String.raw`\u3220-\u3247\u3250-\uA48C\uA490-\uA4C6\uA960-\uA97C\uAC00-\uD7A3\uD7B0-\uD7C6\uD7CB-\uD7FB`,
+    String.raw`\uF900-\uFAFF\uFE10-\uFE19\uFE30-\uFE52\uFE54-\uFE66\uFE68-\uFE6B\uFF01-\uFFBE\uFFC2-\uFFC7`,
+    String.raw`\uFFCA-\uFFCF\uFFD2-\uFFD7\uFFDA-\uFFDC\uFFE0-\uFFE6\uFFE8-\uFFEE`,
+    String.raw`\u{16FE0}-\u{16FE4}\u{16FF0}-\u{16FF6}\u{17000}-\u{18CDA}\u{18CFF}-\u{18D20}\u{18D80}-\u{18DF2}`,
+    String.raw`\u{18E00}-\u{19191}\u{191A0}-\u{191D2}\u{1AFF0}-\u{1AFF3}\u{1AFF5}-\u{1AFFB}\u{1AFFD}\u{1AFFE}`,
+    String.raw`\u{1B000}-\u{1B128}\u{1B132}\u{1B150}-\u{1B152}\u{1B155}\u{1B164}-\u{1B168}\u{1B170}-\u{1B2FB}`,
+    String.raw`\u{1D300}-\u{1D356}\u{1D360}-\u{1D376}\u{1F1AE}\u{1F200}\u{1F202}\u{1F210}-\u{1F219}`,
+    String.raw`\u{1F21B}-\u{1F22E}\u{1F230}\u{1F231}\u{1F237}\u{1F23B}`,
+    String.raw`\u{1F240}-\u{1F248}\u{1F260}-\u{1F265}\u{1F7DA}\u{20000}-\u{3FFFD}`,
+  ].join("");
+  return new RegExp(`[${characters}]`, "uy");
+}
+
+let eastAsians: RegExp | undefined;
+function isEastAsian(source: string, index: number): boolean {
+  const pattern = eastAsians ??= createEastAsians();
+  pattern.lastIndex = index;
+  return pattern.test(source);
+}
+
+/* eslint-disable antfu/consistent-list-newline, style/array-element-newline -- ASCII BoundaryFlag values. */
+const boundaryAscii = new Uint8Array([
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  1, 2, 2, 2, 4, 2, 2, 2, 2, 2, 2, 4, 2, 2, 2, 2,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 4, 4, 4, 2,
+  2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 4, 2,
+  4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 4, 2, 4, 0,
+]);
+/* eslint-enable antfu/consistent-list-newline, style/array-element-newline */
 
 function isNonAsciiWhitespace(code: number): boolean {
   if (code >= Character.EnQuad && code <= Character.HairSpace) {
@@ -117,9 +116,8 @@ function classifyNonAscii(source: string, index: number, code: number, checkCJK:
       code === 0x3099 ||
       code === 0x309A ||
       code >= 0x2FF0 && code <= 0x303E ||
-      code >= 0xFF01 && code <= 0xFFBE || (
-        eastAsians.lastIndex = index, eastAsians.test(source)
-      )
+      code >= 0xFF01 && code <= 0xFFBE ||
+      isEastAsian(source, index)
     )
   ) {
     flags |= BoundaryFlag.CJK;
