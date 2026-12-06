@@ -3,11 +3,14 @@ import { Character } from "../../../constants/character.ts";
 import { isAsciiDigit, isAsciiLetter, isSpaceTabOrLineEnding } from "../../utils.ts";
 import type { Attributes, AttributeValue } from "./types.ts";
 
-const brackets = {
-  [Character.LeftSquareBracket as number]: Character.RightSquareBracket,
-  [Character.LeftCurlyBracket as number]: Character.RightCurlyBracket,
-  [Character.LeftParenthesis as number]: Character.RightParenthesis,
-};
+function closingBracket(code: number): number {
+  switch (code) {
+    case Character.LeftSquareBracket: return Character.RightSquareBracket;
+    case Character.LeftCurlyBracket: return Character.RightCurlyBracket;
+    case Character.LeftParenthesis: return Character.RightParenthesis;
+    default: return 0;
+  }
+}
 
 function assignAttribute(attributes: Attributes, name: string, value: AttributeValue): void {
   if (name === "class" && typeof value === "string" && typeof attributes.class === "string") {
@@ -49,7 +52,7 @@ function scanQuoted(source: string, offset: number, limit: number): number {
 }
 
 function scanBracketed(source: string, offset: number, limit: number): number {
-  const stack = [brackets[source.charCodeAt(offset++)]];
+  const stack = [closingBracket(source.charCodeAt(offset++))];
   while (offset < limit) {
     const code = source.charCodeAt(offset);
     if (code === Character.LineFeed || code === Character.CarriageReturn) {
@@ -70,7 +73,7 @@ function scanBracketed(source: string, offset: number, limit: number): number {
       }
       continue;
     }
-    const nested = brackets[code];
+    const nested = closingBracket(code);
     if (nested) {
       stack.push(nested);
     }
@@ -167,7 +170,7 @@ function scanAttributes(
       valueStart++;
       valueEnd = offset - 1;
     }
-    else if (character in brackets) {
+    else if (closingBracket(character)) {
       offset = scanBracketed(source, offset, limit);
       if (offset < 0) {
         return;
