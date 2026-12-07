@@ -25,13 +25,17 @@ function skipWhitespace(source: string, start: number, end = source.length): num
   return start;
 }
 
-function linkDestinationEnd(source: string, start: number, end: number): number {
+// CommonMark requires at least three nested levels of parentheses in bare destinations.
+const maximumDestinationDepth = 32;
+
+// Angle destinations finish after `>`; bare destinations resume at `resume` after a delimiter-free prefix.
+export function scanDestination(source: string, start: number, limit: number, resume: number): number {
   if (source.charCodeAt(start) === Character.LessThanSign) {
-    end = start + 1;
-    while (end < source.length) {
-      const code = source.charCodeAt(end);
+    let offset = start + 1;
+    while (offset < limit) {
+      const code = source.charCodeAt(offset);
       if (code === Character.GreaterThanSign) {
-        return end + 1;
+        return offset + 1;
       }
       if (
         code === Character.LineFeed ||
@@ -40,22 +44,21 @@ function linkDestinationEnd(source: string, start: number, end: number): number 
       ) {
         return -1;
       }
-      end += code === Character.ReverseSolidus && end + 1 < source.length ? 2 : 1;
+      offset += code === Character.ReverseSolidus && offset + 1 < limit ? 2 : 1;
     }
     return -1;
   }
 
+  let offset = resume;
   let depth = 0;
-  while (end < source.length) {
-    const code = source.charCodeAt(end);
-    if (code === Character.ReverseSolidus) {
-      if (end + 1 >= source.length) {
-        break;
-      }
-      end++;
+  while (offset < limit) {
+    const code = source.charCodeAt(offset);
+    if (code === Character.ReverseSolidus && offset + 1 < limit) {
+      offset += 2;
+      continue;
     }
-    else if (code === Character.LeftParenthesis) {
-      if (depth === 32) {
+    if (code === Character.LeftParenthesis) {
+      if (depth === maximumDestinationDepth) {
         return -1;
       }
       depth++;
@@ -69,9 +72,9 @@ function linkDestinationEnd(source: string, start: number, end: number): number 
     else if (isSpaceTabOrLineEnding(code)) {
       break;
     }
-    end++;
+    offset++;
   }
-  return end > start && depth === 0 ? end : -1;
+  return offset > start && depth === 0 ? offset : -1;
 }
 
 const titleLineEnding = /[\r\n]/;
@@ -114,7 +117,7 @@ function scanLinkTail(source: string, start: number, tokens: number[]): number {
   }
   let offset = skipWhitespace(source, contentStart);
   if (source.charCodeAt(offset) !== Character.RightParenthesis) {
-    const destinationEnd = linkDestinationEnd(source, offset, Math.max(offset, prefixEnd));
+    const destinationEnd = scanDestination(source, offset, source.length, Math.max(offset, prefixEnd));
     if (destinationEnd < 0) {
       return -1;
     }
@@ -196,7 +199,7 @@ function createBuildMedia(media: "image" | "link", resourceKind: "direct" | "ref
       const general = inlineTokenData(context.tokens, closeToken) !== 0;
       if (general) {
         start = skipWhitespace(source, start, end);
-        const resourceEnd = start < end ? linkDestinationEnd(source, start, start) : start;
+        const resourceEnd = start < end ? scanDestination(source, start, source.length, start) : start;
         destinationEnd = resourceEnd;
         if (source.charCodeAt(start) === Character.LessThanSign) {
           start++;

@@ -2,7 +2,7 @@ import { type BlockLines, isBlankLine, trimLineWhitespaceStart } from "../../blo
 import { Character } from "../../constants/character.ts";
 import { decodeEntities, decodeString } from "../../inline/decode.ts";
 import { maximumLabelUnits, referenceIdentifier } from "../utils.ts";
-import { decodeLinkTitle } from "./link.ts";
+import { decodeLinkTitle, scanDestination } from "./link.ts";
 import type { BlockStart } from "../../block/profile.ts";
 import type { BlockScanContext } from "../../block/scanner.ts";
 import type { SyntaxFeature } from "../types.ts";
@@ -79,53 +79,6 @@ function scanMultilineLabel(
     offset = lines.start(lineIndex);
     lineStart = offset;
   }
-}
-
-function scanAngleDestination(source: string, start: number, lineEnd: number): number {
-  let offset = start + 1;
-  let code = source.charCodeAt(offset);
-  while (offset < lineEnd && code !== Character.GreaterThanSign) {
-    if (code === Character.LessThanSign) {
-      return -1;
-    }
-    offset += code === Character.ReverseSolidus && offset + 1 < lineEnd ? 2 : 1;
-    code = source.charCodeAt(offset);
-  }
-  if (code !== Character.GreaterThanSign) {
-    return -1;
-  }
-  const end = offset + 1;
-  if (end < lineEnd) {
-    const trailing = source.charCodeAt(end);
-    if (trailing !== Character.Space && trailing !== Character.CharacterTabulation) {
-      return -1;
-    }
-  }
-  return end;
-}
-
-function scanBalancedDestination(source: string, offset: number, lineEnd: number): number {
-  let depth = 0;
-  while (offset < lineEnd) {
-    const code = source.charCodeAt(offset);
-    if (code === Character.Space || code === Character.CharacterTabulation) {
-      break;
-    }
-    if (code === Character.ReverseSolidus && offset + 1 < lineEnd) {
-      offset += 2;
-      continue;
-    }
-    if (code === Character.LeftParenthesis) {
-      if (++depth > 32) {
-        return -1;
-      }
-    }
-    else if (code === Character.RightParenthesis && --depth < 0) {
-      return -1;
-    }
-    offset++;
-  }
-  return depth === 0 ? offset : -1;
 }
 
 function sliceLines(source: string, lines: BlockLines, first: number, start: number, last: number, end: number): string {
@@ -252,7 +205,7 @@ const linkDefinitionStart: BlockStart = (source, lines, tokens, start, contentOf
   let destination: string;
   let isDestinationPlain = false;
   if (source.charCodeAt(offset) === Character.LessThanSign) {
-    const end = scanAngleDestination(source, offset, lineEnd);
+    const end = scanDestination(source, offset, lineEnd, offset);
     if (end < 0) {
       return;
     }
@@ -266,7 +219,7 @@ const linkDefinitionStart: BlockStart = (source, lines, tokens, start, contentOf
     if (end < lineEnd) {
       const code = source.charCodeAt(end);
       if (code !== Character.Space && code !== Character.CharacterTabulation) {
-        end = scanBalancedDestination(source, end, lineEnd);
+        end = scanDestination(source, offset, lineEnd, end);
         isDestinationPlain = false;
       }
     }
@@ -279,7 +232,12 @@ const linkDefinitionStart: BlockStart = (source, lines, tokens, start, contentOf
   }
 
   const destinationLine = lineIndex;
-  offset = trimLineWhitespaceStart(source, offset, lineEnd);
+  const next = trimLineWhitespaceStart(source, offset, lineEnd);
+  // A destination in a definition must end at whitespace or the line ending.
+  if (next < lineEnd && next === offset) {
+    return;
+  }
+  offset = next;
   if (offset === lineEnd && lineIndex + 1 < lines.length) {
     lineIndex++;
     lineEnd = lines.end(lineIndex);
