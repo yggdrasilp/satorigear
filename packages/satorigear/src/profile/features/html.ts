@@ -1,28 +1,14 @@
 import { htmlBlockNames, htmlRawNames } from "micromark-util-html-tag-name";
-import { isBlankLine } from "../../block/lines.ts";
+import { type BlockLines, isBlankLine, trimLineWhitespaceEnd } from "../../block/lines.ts";
 import { Character } from "../../constants/character.ts";
 import { InlineKind } from "../../constants/inline.ts";
 import { findPatternEnd } from "../../inline/tokenizer.ts";
 import { appendInlineToken, inlineTokenText } from "../../inline/tokens.ts";
-import { isAsciiLetter } from "../utils.ts";
+import { isAsciiDigit, isAsciiLetter } from "../utils.ts";
 import type { SyntaxFeature } from "../types.ts";
 
-type HtmlTerminator = RegExp | "blankLine";
-
-const instructionEnd = /\?>/;
-const commentEnd = /-->/;
-const cdataEnd = /\]\]>/;
-const declarationEnd = />/;
 const htmlBlockTags = new Set(htmlBlockNames);
-const htmlRawTerminators = new Map(htmlRawNames.map((tag) => [tag, new RegExp(`</${tag}>`, "i")]));
-const htmlTagName = "[a-z][a-z0-9-]*";
-const htmlAttributeName = "[a-z_:][\\w.:-]*";
-const htmlUnquotedValue = `[^\\s"'=<>\`]+`;
-const htmlAttributeValue = `(?:${htmlUnquotedValue}|'[^']*'|"[^"]*")`;
-const htmlAttribute = `\\s+${htmlAttributeName}(?:\\s*=\\s*${htmlAttributeValue})?`;
-const htmlTag = /^<\/?([a-z][a-z0-9-]*)(?=[ \t\n\r/>]|$)/i;
-const htmlTagDelimiter = /[ \t>]/;
-const completeHtmlTag = new RegExp(`^(?:<${htmlTagName}(?:${htmlAttribute})*\\s*/?>|</${htmlTagName}\\s*>)[ \\t]*$`, "i");
+const htmlRawTerminators = new Map(htmlRawNames.map((tag) => [tag, new RegExp(`</${tag}>`, "gi")]));
 const htmlComment = /<!--(?:-?>|.*?-->)/sy;
 // eslint-disable-next-line no-control-regex -- URI autolinks exclude ASCII controls.
 const uriAutolink = /[A-Z][A-Z0-9+.\-]{1,31}:[^\x00-\x20\x7f<>]*/;
@@ -32,35 +18,107 @@ const domainLabel = /[A-Z0-9][A-Z0-9-]{0,62}\b/;
 const autolink = new RegExp(`<(?:${uriAutolink.source}|${emailLocal.source}@${domainLabel.source}(?:\\.${domainLabel.source})*)>`, "iy");
 const inlineHtml = /<[A-Za-z][A-Za-z0-9-]*(?:[ \t\n\r]+[A-Za-z_:][\w.:-]*(?:[ \t\n\r]*=[ \t\n\r]*(?:[^ \t\n\r"'=<>`]+|'[^']*'|"[^"]*"))?)*[ \t\n\r]*\/?>|<\/[A-Za-z][A-Za-z0-9-]*[ \t\n\r]*>|<\?[\s\S]*?\?>|<![A-Za-z][\s\S]*?>|<!\[CDATA\[[\s\S]*?\]\]>/y;
 
-function htmlTerminator(body: string, allowCompleteTag: boolean): HtmlTerminator | undefined {
-  switch (body.charCodeAt(1)) {
-    case Character.QuestionMark: {
-      return instructionEnd;
+function findHtmlBlockEnd(
+  source: string,
+  lines: BlockLines,
+  start: number,
+  contentOffset: number,
+  terminator: string | RegExp,
+): number {
+  const lastEnd = lines.end(lines.length - 1);
+  for (let line = start, searchFrom = contentOffset; searchFrom < lastEnd; searchFrom = lines.start(line)) {
+    let hit: number;
+    let hitEnd: number;
+    if (typeof terminator === "string") {
+      hit = source.indexOf(terminator, searchFrom);
+      hitEnd = hit + terminator.length;
     }
-    case Character.ExclamationMark: {
-      if (body.startsWith("<!--")) {
-        return commentEnd;
-      }
-      if (body.startsWith("<![CDATA[")) {
-        return cdataEnd;
-      }
-      if (isAsciiLetter(body.charCodeAt(2))) {
-        return declarationEnd;
-      }
+    else {
+      terminator.lastIndex = searchFrom;
+      hit = terminator.exec(source)?.index ?? -1;
+      hitEnd = terminator.lastIndex;
+    }
+    if (hit < 0 || hitEnd > lastEnd) {
+      return -1;
+    }
+    while (lines.end(line) < hitEnd) {
+      line++;
+    }
+    if (hit >= lines.start(line)) {
+      return line + 1;
+    }
+  }
+  return -1;
+}
+
+// Returns `""` for blank-line termination, a literal/raw-tag terminator, or `undefined` if not HTML.
+function htmlTerminator(
+  source: string,
+  offset: number,
+  lineEnd: number,
+  allowCompleteTag: boolean,
+): string | RegExp | undefined {
+  const next = offset + 1;
+  if (next >= lineEnd) {
+    return;
+  }
+  const code = source.charCodeAt(next);
+  if (code === Character.QuestionMark) {
+    return "?>";
+  }
+  if (code === Character.ExclamationMark) {
+    if (source.startsWith("!--", next)) {
+      return "-->";
+    }
+    if (source.startsWith("![CDATA[", next)) {
+      return "]]>";
+    }
+    if (next + 1 < lineEnd && isAsciiLetter(source.charCodeAt(next + 1))) {
+      return ">";
+    }
+    return;
+  }
+  const closing = code === Character.Solidus;
+  const tagStart = closing ? next + 1 : next;
+  if (tagStart >= lineEnd || !isAsciiLetter(source.charCodeAt(tagStart))) {
+    return;
+  }
+  let tagEnd = tagStart + 1;
+  while (tagEnd < lineEnd) {
+    const charCode = source.charCodeAt(tagEnd);
+    if (!isAsciiLetter(charCode) && !isAsciiDigit(charCode) && charCode !== Character.HyphenMinus) {
       break;
     }
+    tagEnd++;
   }
-  const tag = htmlTag.exec(body)?.[1].toLowerCase();
-  const rawEnd = tag && htmlRawTerminators.get(tag);
+  const delimiter = tagEnd < lineEnd ? source.charCodeAt(tagEnd) : 0;
   if (
-    rawEnd && body[1] !== "/" && (
-      body.length === tag.length + 1 || htmlTagDelimiter.test(body[tag.length + 1])
-    )
+    delimiter !== 0 &&
+    delimiter !== Character.Space &&
+    delimiter !== Character.CharacterTabulation &&
+    delimiter !== Character.GreaterThanSign &&
+    delimiter !== Character.Solidus
   ) {
-    return rawEnd;
+    return;
   }
-  if (tag && htmlBlockTags.has(tag) || allowCompleteTag && completeHtmlTag.test(body)) {
-    return "blankLine";
+  const tag = source.slice(tagStart, tagEnd).toLowerCase();
+  if (!closing && delimiter !== Character.Solidus) {
+    const rawEnd = htmlRawTerminators.get(tag);
+    if (rawEnd) {
+      return rawEnd;
+    }
+  }
+  if (htmlBlockTags.has(tag)) {
+    return "";
+  }
+  if (allowCompleteTag && delimiter !== 0) {
+    const trimmedEnd = trimLineWhitespaceEnd(source, tagEnd, lineEnd);
+    if (
+      source.charCodeAt(trimmedEnd - 1) === Character.GreaterThanSign &&
+      findPatternEnd(source.slice(offset, trimmedEnd), 0, inlineHtml) === trimmedEnd - offset
+    ) {
+      return "";
+    }
   }
 }
 
@@ -72,24 +130,20 @@ export const feature: SyntaxFeature = {
           Character.LessThanSign,
         ],
         interrupt(source, lines, index, contentOffset) {
-          return htmlTerminator(source.slice(contentOffset, lines.end(index)), false) !== void 0;
+          return htmlTerminator(source, contentOffset, lines.end(index), false) !== void 0;
         },
         start(source, lines, tokens, start, contentOffset) {
-          let body = source.slice(contentOffset, lines.end(start));
-          const terminator = htmlTerminator(body, true);
-          if (!terminator) {
+          const terminator = htmlTerminator(source, contentOffset, lines.end(start), true);
+          if (terminator === void 0) {
             return;
           }
           let end = start + 1;
           let unterminated = false;
-          if (terminator !== "blankLine") {
-            while (!terminator.test(body)) {
-              if (end === lines.length) {
-                unterminated = true;
-                break;
-              }
-              body = source.slice(lines.start(end), lines.end(end));
-              end++;
+          if (terminator) {
+            end = findHtmlBlockEnd(source, lines, start, contentOffset, terminator);
+            if (end < 0) {
+              end = lines.length;
+              unterminated = true;
             }
           }
           else {
@@ -118,25 +172,31 @@ export const feature: SyntaxFeature = {
       {
         marker: Character.LessThanSign,
         scan(source, start, tokens) {
-          if (source.startsWith("<!--", start)) {
-            const end = findPatternEnd(source, start, htmlComment);
-            if (end < 0) {
-              return start + 1;
-            }
-            appendInlineToken(tokens, InlineKind.InlineHtml, start, end);
-            return end;
-          }
-          let end = findPatternEnd(source, start, autolink);
-          let kind = InlineKind.Autolink;
-          if (end < 0) {
-            end = findPatternEnd(source, start, inlineHtml);
-            kind = InlineKind.InlineHtml;
-          }
-          if (end < 0) {
+          const next = source.charCodeAt(start + 1);
+          if (next <= Character.Space || next === Character.LessThanSign || next === Character.GreaterThanSign) {
             return start + 1;
           }
-          appendInlineToken(tokens, kind, start, end);
-          return end;
+          if (next === Character.ExclamationMark && source.startsWith("--", start + 2)) {
+            const end = findPatternEnd(source, start, htmlComment);
+            if (end >= 0) {
+              appendInlineToken(tokens, InlineKind.InlineHtml, start, end);
+              return end;
+            }
+            return start + 1;
+          }
+          if (next !== Character.Solidus) {
+            const autolinkEnd = findPatternEnd(source, start, autolink);
+            if (autolinkEnd >= 0) {
+              appendInlineToken(tokens, InlineKind.Autolink, start, autolinkEnd);
+              return autolinkEnd;
+            }
+          }
+          const htmlEnd = findPatternEnd(source, start, inlineHtml);
+          if (htmlEnd >= 0) {
+            appendInlineToken(tokens, InlineKind.InlineHtml, start, htmlEnd);
+            return htmlEnd;
+          }
+          return start + 1;
         },
       },
     ],

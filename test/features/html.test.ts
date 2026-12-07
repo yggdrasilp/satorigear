@@ -4,6 +4,25 @@ import { createParser } from "../../packages/satorigear/src/index.ts";
 const parser = createParser();
 
 describe("html", () => {
+  it("distinguishes block HTML terminators from inline starts and container markers", () => {
+    expect(parser.parse("<a id=\"top\"></a> Heading text\n").children[0]).toMatchObject({
+      type: "paragraph",
+      children: [
+        { type: "html", value: "<a id=\"top\">" },
+        { type: "html", value: "</a>" },
+        { type: "text", value: " Heading text" },
+      ],
+    });
+    expect(parser.parse("<script/>\n\nnext\n").children).toMatchObject([
+      { type: "html", value: "<script/>" },
+      { type: "paragraph" },
+    ]);
+    expect(parser.parse("> <!DOCTYPE\n> quote\n").children[0]).toMatchObject({
+      type: "blockquote",
+      children: [{ type: "html", value: "<!DOCTYPE\nquote\n" }],
+    });
+  });
+
   it("keeps an unfinished inline comment as text", () => {
     const document = parser.createDocument("before <!-- *draft*");
     expect(document.tree).toEqual(parser.parse(document.source));
