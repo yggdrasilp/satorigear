@@ -253,21 +253,24 @@ export const blockBuilds: BlockFeature["builds"] = [
       if (tokens.kind(headerToken) === BlockKind.BlockComponentLabelOpen) {
         headerToken += tokens.nodeLength(headerToken);
       }
-      const parsed = tokens.kind(headerToken) === BlockKind.BlockComponentAttributes
+      const attributes = tokens.kind(headerToken) === BlockKind.BlockComponentAttributes
         ? parseAttributes(context.source, tokens.start(headerToken))
-        : void 0;
+        : {};
       const tokenOffset = tokens.start(tokenStart);
       const nameEnd = tokens.end(tokenStart);
       const nameStart = isSlot
         ? tokenOffset + 1
         : trimLineWhitespaceStart(context.source, context.source.lastIndexOf(":", nameEnd) + 1, nameEnd);
       const name = normalizeComponentName(context.source.slice(nameStart, nameEnd));
+      if (isSlot) {
+        attributes.name = name;
+      }
       const start = context.locator.locationAt(tokenOffset);
       const children = buildBlockChildren(tokenStart, context);
       return {
         type: "blockComponent",
         name: isSlot ? "template" : name,
-        attributes: isSlot ? { ...parsed, name } : parsed ?? {},
+        attributes,
         children,
         position: {
           start,
