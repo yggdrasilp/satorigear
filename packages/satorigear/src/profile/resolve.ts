@@ -217,10 +217,11 @@ function resolvePairs(
     }
 
     if (kind === InlineKind.BracketOpen || kind === InlineKind.ImageOpen) {
-      if (
-        options.component ||
-        options.footnote && source.charCodeAt(tokens[field | InlineTokenField.End]) === Character.CircumflexAccent
-      ) {
+      const footnote = (
+        options.footnote &&
+        source.charCodeAt(tokens[field | InlineTokenField.End]) === Character.CircumflexAccent
+      );
+      if (options.component || footnote) {
         mates ??= pairBrackets(tokens, index, end);
       }
       const close = mates?.[index];
@@ -229,7 +230,7 @@ function resolvePairs(
       if (component && hasDirectTail(tokens, close)) {
         resourceLabelEnd = Math.max(resourceLabelEnd, close);
       }
-      if (options.footnote && close !== void 0) {
+      if (footnote && close !== void 0) {
         const footnoteEnd = matchFootnote(source, tokens, definitions, index, close);
         if (footnoteEnd >= 0) {
           consumedEnd = footnoteEnd;
