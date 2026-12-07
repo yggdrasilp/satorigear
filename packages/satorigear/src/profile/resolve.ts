@@ -12,7 +12,7 @@ import {
 } from "../inline/tokens.ts";
 import { emptyArray } from "../primitives.ts";
 import { attributesEnd } from "./features/attributes/shared.ts";
-import { footnoteLabelAt } from "./features/footnote.ts";
+import { matchesFootnote } from "./features/footnote.ts";
 import { referenceIdentifier } from "./utils.ts";
 import type { DefinitionLookup } from "../block/tokens.ts";
 
@@ -54,16 +54,16 @@ function matchFootnote(
   if (hasDirectTail(tokens, close)) {
     return -1;
   }
-  const label = footnoteLabelAt(source, inlineTokenEnd(tokens, open) - 1, source.length);
-  if (!label || label.end !== inlineTokenEnd(tokens, close) || !definitions.hasDefinition(label.definitionKey)) {
+  const closeEnd = inlineTokenEnd(tokens, close);
+  if (!matchesFootnote(source, inlineTokenEnd(tokens, open) - 1, closeEnd, definitions)) {
     return -1;
   }
   const field = open * InlineTokenField.Stride;
   if (tokens[field | InlineTokenField.Kind] === InlineKind.ImageOpen) {
     tokens[field | InlineTokenField.Start]++;
   }
-  setBoundary(tokens, open, InlineKind.FootnoteReference, label.end);
-  return label.end;
+  setBoundary(tokens, open, InlineKind.FootnoteReference, closeEnd);
+  return closeEnd;
 }
 
 function opensComponentLabel(tokens: InlineTokenStream, open: number): boolean {

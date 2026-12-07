@@ -7,14 +7,10 @@ import { buildBlockChildren } from "../../fragment/block.ts";
 import { decodeString } from "../../inline/decode.ts";
 import { inlineTokenText } from "../../inline/tokens.ts";
 import { isSpaceTabOrLineEnding, normalizeIdentifier } from "../utils.ts";
+import type { DefinitionLookup } from "../../block/tokens.ts";
 import type { SyntaxFeature } from "../types.ts";
 
 const footnoteDefinitionHead = "FOOTNOTE\0";
-
-interface FootnoteLabel {
-  end: number;
-  definitionKey: string;
-}
 
 function footnoteLabelEnd(source: string, start: number, limit: number): number | undefined {
   if (
@@ -51,19 +47,19 @@ function footnoteLabelEnd(source: string, start: number, limit: number): number 
   }
 }
 
-export function footnoteLabelAt(
+export function matchesFootnote(
   source: string,
   start: number,
-  limit: number,
-): FootnoteLabel | undefined {
-  const end = footnoteLabelEnd(source, start, limit);
-  if (end !== void 0) {
-    const label = source.slice(start + 2, end - 1);
-    return {
-      end,
-      definitionKey: footnoteDefinitionHead + normalizeIdentifier(label),
-    };
-  }
+  end: number,
+  definitions: DefinitionLookup,
+): boolean {
+  return (
+    definitions.hasDefinitions() &&
+    footnoteLabelEnd(source, start, end) === end &&
+    definitions.hasDefinition(
+      footnoteDefinitionHead + normalizeIdentifier(source.slice(start + 2, end - 1)),
+    )
+  );
 }
 
 function definitionMarkerEnd(source: string, start: number, lineEnd: number): number | undefined {
