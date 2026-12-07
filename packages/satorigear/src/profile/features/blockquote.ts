@@ -1,19 +1,17 @@
 import type { Blockquote } from "mdast";
-import { isBlankLine, lineIndentOffset, tabWidthAt } from "../../block/lines.ts";
+import { type BlockLines, isBlankLine, lineIndentOffset, tabWidthAt } from "../../block/lines.ts";
 import { BlockKind } from "../../constants/block.ts";
 import { Character } from "../../constants/character.ts";
 import { buildBlockChildren } from "../../fragment/block.ts";
 import type { SyntaxFeature } from "../types.ts";
 
-interface BlockQuoteMarker {
-  offset: number;
-  prefixColumns: number;
-}
-
-function blockQuoteOffset(source: string, markerOffset: number): BlockQuoteMarker | undefined {
-  if (markerOffset < 0 || source.charCodeAt(markerOffset) !== Character.GreaterThanSign) {
-    return;
-  }
+function pushBlockQuoteLine(
+  source: string,
+  lines: BlockLines,
+  index: number,
+  markerOffset: number,
+  quoteLines?: BlockLines,
+): BlockLines {
   let offset = markerOffset + 1;
   let prefixColumns = 0;
   const code = source.charCodeAt(offset);
@@ -24,7 +22,11 @@ function blockQuoteOffset(source: string, markerOffset: number): BlockQuoteMarke
     prefixColumns = tabWidthAt(source, offset) - 1;
     offset++;
   }
-  return { offset, prefixColumns };
+  if (quoteLines) {
+    quoteLines.pushFrom(lines, index, offset, prefixColumns);
+    return quoteLines;
+  }
+  return lines.child(index, offset, prefixColumns);
 }
 
 export const feature: SyntaxFeature = {
@@ -56,25 +58,20 @@ export const feature: SyntaxFeature = {
           Character.GreaterThanSign,
         ],
         unwrap(source, lines, index, contentOffset) {
-          const marker = blockQuoteOffset(source, contentOffset);
-          if (marker) {
-            return lines.child(index, marker.offset, marker.prefixColumns);
-          }
+          return pushBlockQuoteLine(source, lines, index, contentOffset);
         },
         interrupt() {
           return true;
         },
         start(source, lines, tokens, start, contentOffset, context) {
           // Dispatch on `>` proves the opening marker before this container starts.
-          const firstMarker = blockQuoteOffset(source, contentOffset)!;
-          const quoteLines = lines.child(start, firstMarker.offset, firstMarker.prefixColumns);
+          const quoteLines = pushBlockQuoteLine(source, lines, start, contentOffset);
           let index = start + 1;
           for (; index < lines.length; index++) {
             if (!lines.lazy(index)) {
               const markerOffset = lineIndentOffset(source, lines, index);
-              const marker = blockQuoteOffset(source, markerOffset);
-              if (marker) {
-                quoteLines.pushFrom(lines, index, marker.offset, marker.prefixColumns);
+              if (markerOffset >= 0 && source.charCodeAt(markerOffset) === Character.GreaterThanSign) {
+                pushBlockQuoteLine(source, lines, index, markerOffset, quoteLines);
                 continue;
               }
               // A recognized content offset already proves that the line is nonblank.
