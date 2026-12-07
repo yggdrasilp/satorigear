@@ -86,7 +86,7 @@ function isCJKAmbiguousPunctuation(base: number, vs: number): boolean {
   );
 }
 
-function classifyNonAscii(source: string, index: number, code: number, checkCJK: boolean): number {
+function classifyNonAscii(source: string, index: number, code: number, checkCJK: boolean): BoundaryFlag {
   if (
     checkCJK && (
       code >= 0x4E00 && code <= 0x9FFF ||
@@ -125,33 +125,26 @@ function classifyNonAscii(source: string, index: number, code: number, checkCJK:
   return flags;
 }
 
-function codePointBefore(source: string, end: number): [index: number, code: number] {
-  let index = end - 1;
-  let code = source.charCodeAt(index);
-  if (code >= Character.LowSurrogateStart && code <= Character.LowSurrogateEnd && index > 0) {
-    const leading = source.charCodeAt(index - 1);
+function codePointBefore(source: string, end: number): number {
+  let code = source.charCodeAt(end - 1);
+  if (code >= Character.LowSurrogateStart && code <= Character.LowSurrogateEnd && end > 1) {
+    const leading = source.charCodeAt(end - 2);
     if (leading >= Character.HighSurrogateStart && leading <= Character.HighSurrogateEnd) {
-      index--;
       code = (leading - Character.HighSurrogateStart << 10) + code - Character.LowSurrogateStart + 0x10000;
     }
   }
-  return [index, code];
+  return code;
 }
 
-export function boundaryBefore(source: string, end: number, checkCJK: boolean): number {
-  if (end <= 0) {
-    return BoundaryFlag.Whitespace;
-  }
-  const unit = source.charCodeAt(end - 1);
-  if (unit < 128) {
-    return boundaryAscii[unit];
-  }
-  const [index, code] = codePointBefore(source, end);
+function nonAsciiBoundaryBefore(source: string, end: number, checkCJK: boolean): BoundaryFlag {
+  const code = codePointBefore(source, end);
+  const index = end - (code > 0xFFFF ? 2 : 1);
   if (checkCJK && isNonEmojiGeneralUseVs(code)) {
     if (index <= 0) {
       return BoundaryFlag.None;
     }
-    const [baseIndex, baseCode] = codePointBefore(source, index);
+    const baseCode = codePointBefore(source, index);
+    const baseIndex = index - (baseCode > 0xFFFF ? 2 : 1);
     let baseFlags = baseCode < 128
       ? boundaryAscii[baseCode]
       : classifyNonAscii(source, baseIndex, baseCode, true);
@@ -167,7 +160,19 @@ export function boundaryBefore(source: string, end: number, checkCJK: boolean): 
   return classifyNonAscii(source, index, code, checkCJK);
 }
 
-export function boundaryAfter(source: string, start: number, checkCJK: boolean): number {
+export function boundaryBefore(source: string, end: number, checkCJK: boolean): BoundaryFlag {
+  if (end <= 0) {
+    return BoundaryFlag.Whitespace;
+  }
+  const unit = source.charCodeAt(end - 1);
+  if (unit < 128) {
+    return boundaryAscii[unit];
+  }
+  // Keep the ASCII fast path small enough to inline into delimiter scans.
+  return nonAsciiBoundaryBefore(source, end, checkCJK);
+}
+
+export function boundaryAfter(source: string, start: number, checkCJK: boolean): BoundaryFlag {
   if (start >= source.length) {
     return BoundaryFlag.Whitespace;
   }
