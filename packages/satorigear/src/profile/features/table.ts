@@ -48,15 +48,8 @@ function delimiterAt(
   lines: BlockLines,
   index: number,
   contentOffset: number,
+  first: number,
 ): BlockKind[] | undefined {
-  const first = source.charCodeAt(contentOffset);
-  if (
-    first !== Character.HyphenMinus &&
-    first !== Character.Colon &&
-    first !== Character.VerticalLine
-  ) {
-    return;
-  }
   const lineEnd = lines.end(index);
   const alignments: BlockKind[] = [];
   let offset = first === Character.VerticalLine ? contentOffset + 1 : contentOffset;
@@ -203,13 +196,19 @@ export const feature: SyntaxFeature = {
           return;
         }
         const delimiterOffset = lineIndentOffset(source, lines, delimiterLine);
+        if (delimiterOffset < 0) {
+          return;
+        }
+        const first = source.charCodeAt(delimiterOffset);
         if (
-          delimiterOffset < 0 ||
+          first !== Character.HyphenMinus &&
+          first !== Character.Colon &&
+          first !== Character.VerticalLine ||
           context.startsInterruptingBlock(source, lines, delimiterLine, delimiterOffset)
         ) {
           return;
         }
-        const alignments = delimiterAt(source, lines, delimiterLine, delimiterOffset);
+        const alignments = delimiterAt(source, lines, delimiterLine, delimiterOffset, first);
         if (
           !alignments ||
           countHeaderCells(source, lines, start, contentOffset) !== alignments.length
