@@ -192,13 +192,13 @@ describe("cjk", () => {
     expect(colonParser.parse("葛󠄀:smile: 大塚︀:smile: 🈂:smile: 　:smile:").children[0]).toMatchObject({
       children: [
         { type: "text", value: "葛󠄀" },
-        { type: "emoji", value: ":smile:" },
+        { type: "emoji", value: "smile" },
         { type: "text", value: " 大塚︀" },
-        { type: "emoji", value: ":smile:" },
+        { type: "emoji", value: "smile" },
         { type: "text", value: " 🈂" },
-        { type: "emoji", value: ":smile:" },
+        { type: "emoji", value: "smile" },
         { type: "text", value: " 　" },
-        { type: "emoji", value: ":smile:" },
+        { type: "emoji", value: "smile" },
       ],
     });
     expect(colonParser.parse("葛󠄀:Icon 大塚︀:Icon ㋐:Icon").children[0]).toMatchObject({

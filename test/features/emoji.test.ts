@@ -16,11 +16,11 @@ describe("emoji", () => {
   it("preserves complete Comark shortcodes and their source positions", () => {
     const emojis = emojisOf("Hello :smile: :+1: :100: :CUSTOM_2: :team-specific:");
     expect(emojis.map((node) => node.value)).toEqual([
-      ":smile:",
-      ":+1:",
-      ":100:",
-      ":CUSTOM_2:",
-      ":team-specific:",
+      "smile",
+      "+1",
+      "100",
+      "CUSTOM_2",
+      "team-specific",
     ]);
     expect(emojis[0]?.position).toEqual({
       start: { line: 1, column: 7, offset: 6 },
@@ -33,10 +33,10 @@ describe("emoji", () => {
     ["12:30:", []],
     ["::smile:", []],
     [":a.b: :a/b: :$name: ::", []],
-    ["中:smile: (:wave:)", [":smile:", ":wave:"]],
-    ["𠀀:smile:", [":smile:"]],
+    ["中:smile: (:wave:)", ["smile", "wave"]],
+    ["𠀀:smile:", ["smile"]],
     ["😀:smile:", []],
-    [":smile::wave:", [":smile:"]],
+    [":smile::wave:", ["smile"]],
   ])("applies shortcode grammar and component boundaries to %j", (source, expected) => {
     expect(emojisOf(source).map((node) => node.value)).toEqual(expected);
   });
@@ -45,7 +45,7 @@ describe("emoji", () => {
     const block = componentParser.parse(":smile: :Badge[text] :Icon").children[0];
     expect(block).toMatchObject({
       children: [
-        { type: "emoji", value: ":smile:" },
+        { type: "emoji", value: "smile" },
         { type: "text" },
         { type: "inlineComponent", name: "badge" },
         { type: "text" },
@@ -61,7 +61,7 @@ describe("emoji", () => {
     let offset = document.source.indexOf("smile") + "smile".length;
     document.edit([{ start: offset, end: offset, text: ":" }]);
     expect(document.tree).toEqual(parser.parse(document.source));
-    expect(emojisOf(document.source).map((node) => node.value)).toEqual([":smile:"]);
+    expect(emojisOf(document.source).map((node) => node.value)).toEqual(["smile"]);
 
     offset = document.source.indexOf("smile");
     document.edit([{ start: offset, end: offset + 1, text: "." }]);

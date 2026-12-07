@@ -46,7 +46,7 @@ export const feature: SyntaxFeature = {
         build(tokenIndex, position, context) {
           return {
             type: "emoji",
-            value: inlineTokenText(context.view.text, context.tokens, tokenIndex),
+            value: inlineTokenText(context.view.text, context.tokens, tokenIndex, 1),
             position,
           };
         },
