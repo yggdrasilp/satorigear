@@ -1,5 +1,5 @@
 import { BlockKind, BlockRole } from "../constants/block.ts";
-import { emptySet } from "../primitives.ts";
+import { emptySet, shiftTail } from "../primitives.ts";
 import type { DirectNode } from "./profile.ts";
 
 const enum BlockTokenField {
@@ -18,22 +18,6 @@ interface BlockTokenMeta {
   node?: DirectNode["node"];
   definitionKey?: string;
   value?: unknown;
-}
-
-function copyMetadata(
-  target: (BlockTokenMeta | undefined)[],
-  source: Readonly<typeof target>,
-  start: number,
-  end: number,
-  targetStart: number,
-): void {
-  end = Math.min(end, source.length);
-  for (let read = start, write = targetStart; read < end; read++, write++) {
-    const value = source[read];
-    if (value) {
-      target[write] = value;
-    }
-  }
 }
 
 export interface BlockTokenChange {
@@ -95,10 +79,7 @@ export class BlockTokenStream implements DefinitionLookup {
     }
     if (meta) {
       const index = field / BlockTokenField.Stride;
-      const metadata = this.#metadata ??= new Array(Math.max(index + 1, BlockTokenCapacity.Initial));
-      if (index >= metadata.length) {
-        metadata.length = Math.max(index + 1, metadata.length * 2);
-      }
+      const metadata = this.#ensureMetadata(index + 1);
       metadata[index] = meta;
       const definitionKey = meta.definitionKey;
       if (definitionKey !== void 0) {
@@ -198,14 +179,16 @@ export class BlockTokenStream implements DefinitionLookup {
     const newEnd = start + replacementLength - stableSuffixLength;
     // Stable prefix and suffix keys matched above, so only the narrowed ranges can change membership.
     let membershipChanges: Set<string> | undefined;
-    for (let index = oldStart; index < oldEnd; index++) {
+    const removedEnd = Math.min(oldEnd, this.#metadata?.length ?? 0);
+    for (let index = oldStart; index < removedEnd; index++) {
       const key = this.#metadata?.[index]?.definitionKey;
       if (key !== void 0 && this.#updateDefinitionCount(key, -1)) {
         membershipChanges ??= new Set();
         membershipChanges.add(key);
       }
     }
-    for (let index = stablePrefixLength; index < replacementLength - stableSuffixLength; index++) {
+    const addedEnd = Math.min(replacementLength - stableSuffixLength, replacement.#metadata?.length ?? 0);
+    for (let index = stablePrefixLength; index < addedEnd; index++) {
       const key = replacement.#metadata?.[index]?.definitionKey;
       if (key !== void 0 && this.#updateDefinitionCount(key, 1) && !membershipChanges?.delete(key)) {
         membershipChanges ??= new Set();
@@ -246,20 +229,27 @@ export class BlockTokenStream implements DefinitionLookup {
     // 3. Preserve metadata outside the replaced range. Only a shifted suffix needs new slots.
     const metadata = this.#metadata;
     if (metadata) {
-      if (end === previousLength || end >= metadata.length) {
+      if (metadata.length > previousLength) {
+        metadata.length = previousLength;
+      }
+      if (end >= metadata.length) {
         metadata.length = Math.min(writeStart, metadata.length);
       }
-      else if (indexDelta === 0) {
-        metadata.fill(void 0, writeStart, end);
-      }
       else {
-        const shifted = this.#metadata = [];
-        copyMetadata(shifted, metadata, 0, writeStart, 0);
-        copyMetadata(shifted, metadata, end, previousLength, newSuffixStart);
+        shiftTail(metadata, end, newSuffixStart);
+        metadata.fill(void 0, writeStart, newSuffixStart);
       }
     }
-    if (replacement.#metadata) {
-      copyMetadata(this.#metadata ??= [], replacement.#metadata, preservedPrefix, replacementLength, writeStart);
+    const replacementMetadata = replacement.#metadata;
+    if (replacementMetadata && preservedPrefix < replacementMetadata.length) {
+      const copyEnd = Math.min(replacementLength, replacementMetadata.length);
+      const target = this.#ensureMetadata(writeStart + copyEnd - preservedPrefix);
+      for (let read = preservedPrefix, write = writeStart; read < copyEnd; read++, write++) {
+        const value = replacementMetadata[read];
+        if (value) {
+          target[write] = value;
+        }
+      }
     }
 
     // All coordinates stay absolute, so the retained suffix moves once with this edit.
@@ -284,6 +274,15 @@ export class BlockTokenStream implements DefinitionLookup {
     const fields = new Int32Array(capacity);
     fields.set(this.#fields.subarray(0, this.#fieldLength));
     this.#fields = fields;
+  }
+
+  #ensureMetadata(length: number): (BlockTokenMeta | undefined)[] {
+    // Size before sparse writes so V8 keeps fast elements instead of degrading to dictionary mode.
+    const metadata = this.#metadata ??= new Array(Math.max(length, BlockTokenCapacity.Initial));
+    if (length > metadata.length) {
+      metadata.length = Math.max(length, metadata.length * 2);
+    }
+    return metadata;
   }
 
   #matchesAfterShift(
@@ -351,9 +350,9 @@ export class BlockTokenStream implements DefinitionLookup {
   }
 
   setValue(index: number, value: unknown): void {
-    this.#metadata ??= [];
-    this.#metadata[index] ??= {};
-    this.#metadata[index].value = value;
+    const metadata = this.#ensureMetadata(index + 1);
+    metadata[index] ??= {};
+    metadata[index].value = value;
   }
 
   addDefinition(key: string): void {
