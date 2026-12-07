@@ -14,6 +14,7 @@ import { cloneLocation, type SourceLocation } from "../../source-view.ts";
 import { isAsciiDigit, isAsciiWhitespace } from "../utils.ts";
 import { isThematicBreak } from "./break.ts";
 import type { BlockStart } from "../../block/profile.ts";
+import type { BlockScanContext } from "../../block/scanner.ts";
 import type { BlockTokenStream } from "../../block/tokens.ts";
 import type { SyntaxFeature } from "../types.ts";
 
@@ -226,6 +227,25 @@ function createBuildList(ordered: boolean): BlockNodeBuilder<List> {
   };
 }
 
+// Keep the visitor closure out of listStart so V8 does not context-allocate its loop state.
+function scanSpreadItem(
+  source: string,
+  itemLines: BlockLines,
+  tokens: BlockTokenStream,
+  context: BlockScanContext,
+): boolean {
+  let itemSpread = false;
+  let previousEnd = -1;
+  context.scanBlockLines(source, itemLines, tokens, 0, (lineStart, lineEnd) => {
+    // A previous child can consume the blank that separates its successor.
+    itemSpread ||= previousEnd >= 0 && (
+      lineStart > previousEnd || isBlankLine(source, itemLines, previousEnd - 1)
+    );
+    previousEnd = lineEnd;
+  });
+  return itemSpread;
+}
+
 const listStart: BlockStart = (source, lines, tokens, start, contentOffset, context) => {
   let marker = listMarkerAt(source, lines, start, contentOffset);
   if (!marker) {
@@ -239,24 +259,13 @@ const listStart: BlockStart = (source, lines, tokens, start, contentOffset, cont
   let listEnd = marker.end;
   let listSpread = false;
   let trailingBlank = false;
-  // Sibling items share this visitor. A nested list gets its own scan state.
-  let itemLines: BlockLines;
-  let itemSpread: boolean;
-  let previousEnd: number;
-  const visit = (lineStart: number, lineEnd: number): void => {
-    // A previous child can consume the blank that separates its successor.
-    itemSpread ||= previousEnd >= 0 && (
-      lineStart > previousEnd || isBlankLine(source, itemLines, previousEnd - 1)
-    );
-    previousEnd = lineEnd;
-  };
   while (marker?.delimiter === delimiter) {
     let sibling: ListMarker | undefined;
     // A trailing blank affects the list only when another sibling follows it.
     listSpread ||= trailingBlank;
     trailingBlank = false;
     tokens.push(BlockKind.ListItemOpen, marker.offset, marker.end);
-    itemLines = lines.child(index, marker.contentOffset, marker.contentPrefixColumns);
+    const itemLines = lines.child(index, marker.contentOffset, marker.contentPrefixColumns);
     let hasContent = marker.hasContent;
     index++;
     for (; index < lines.length; index++) {
@@ -297,9 +306,14 @@ const listStart: BlockStart = (source, lines, tokens, start, contentOffset, cont
       }
       itemLines.pushFrom(lines, index, void 0, void 0, true);
     }
-    previousEnd = -1;
-    itemSpread = false;
-    context.scanBlockLines(source, itemLines, tokens, 0, visit);
+    // Blank separation between two child blocks requires at least three lines.
+    let itemSpread = false;
+    if (itemLines.length > 2) {
+      itemSpread = scanSpreadItem(source, itemLines, tokens, context);
+    }
+    else {
+      context.scanBlockLines(source, itemLines, tokens);
+    }
     // Close positions exclude the terminal line ending; outer list scans retain it.
     const itemEnd = itemLines.end(itemLines.length - 1);
     // A frame's blank-separation summary is known only when its close is emitted.
