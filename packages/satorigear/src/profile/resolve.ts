@@ -364,11 +364,10 @@ export function createInlineResolver(
       start = close + 1;
     }
     if (start === end) {
-      const settled = resolved ?? tokens;
       switch (literalBrackets) {
-        case 0: return settled;
+        case 0: return resolved ?? tokens;
         case end: return emptyArray;
-        default: return emitResolvedTokens(settled);
+        default: return emitResolvedTokens(resolved ?? tokens.slice());
       }
     }
     return resolvePairs(source, resolved ?? tokens.slice(), definitions, options, delimiters, start);

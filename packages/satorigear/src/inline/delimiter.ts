@@ -2,13 +2,13 @@ import { InlineKind, InlineRole } from "../constants/inline.ts";
 import { emptyArray } from "../primitives.ts";
 import { boundaryAfter, boundaryBefore, BoundaryFlag } from "./boundary.ts";
 import {
-  appendInlineToken,
   inlineTokenCount,
   inlineTokenEnd,
   InlineTokenField,
   inlineTokenKind,
   inlineTokenStart,
   type InlineTokenStream,
+  writeInlineToken,
 } from "./tokens.ts";
 import type { SourceSpan } from "../source-view.ts";
 
@@ -32,7 +32,11 @@ export type DelimiterConfig = BaseDelimiterConfig & (
 export interface ResolvedDelimiterConfig {
   single?: InlineKind;
   double?: InlineKind;
-  bits: number;
+  allowIntraword: boolean;
+  matchWholeRun: boolean;
+  ruleOfThree: boolean;
+  cjk: boolean;
+  bottomSlotBase: number;
 }
 
 interface DelimiterRun {
@@ -40,82 +44,24 @@ interface DelimiterRun {
   config: ResolvedDelimiterConfig;
   start: number;
   remaining: number;
-  state: number;
+  lengthMod3: number;
+  canOpen: boolean;
+  canClose: boolean;
 }
 
 interface DelimiterReplacement extends SourceSpan {
   kind: InlineKind;
 }
 
-// CanOpen/CanClose occupy the low bits; the high bits store the original run length modulo 3.
-const enum DelimiterRunState {
-  CanOpen = 1,
-  CanClose = 2,
-  LengthModuloMask = 12,
-}
-
-const enum DelimiterConfigFlag {
-  AllowIntraword = 1,
-  MatchWholeRun = 2,
-  RuleOfThree = 4,
-  CJK = 8,
-}
-
-// Feature flags occupy the low bits; the openers-bottom slot base follows them.
-const enum DelimiterConfigLayout {
-  BottomSlotBaseShift = 4,
-  BottomSlotsPerConfig = 6,
-}
-
-// Runs keep can-open/can-close in the low bits and original length modulo 3 above them.
-const enum DelimiterRunLayout {
-  OriginalLengthModuloShift = 2,
-  LengthModuloCount = 3,
-}
-
 const delimiterPunctuationMask = BoundaryFlag.Punctuation | BoundaryFlag.Symbol;
 
-function flanking(source: string, start: number, end: number, config: ResolvedDelimiterConfig): number {
-  const cjk = (config.bits & DelimiterConfigFlag.CJK) !== 0;
-  const before = boundaryBefore(source, start, cjk);
-  const after = boundaryAfter(source, end, cjk);
-  const beforeSpace = before & BoundaryFlag.Whitespace;
-  const afterSpace = after & BoundaryFlag.Whitespace;
-  if (beforeSpace || afterSpace) {
-    return (afterSpace ? 0 : DelimiterRunState.CanOpen) | (beforeSpace ? 0 : DelimiterRunState.CanClose);
-  }
-  const beforePunctuation = before & delimiterPunctuationMask;
-  const afterPunctuation = after & delimiterPunctuationMask;
-  if (!(config.bits & DelimiterConfigFlag.AllowIntraword)) {
-    return (beforePunctuation ? DelimiterRunState.CanOpen : 0) | (afterPunctuation ? DelimiterRunState.CanClose : 0);
-  }
-  const adjacentCJK = cjk && (
-    (before & (BoundaryFlag.CJK | BoundaryFlag.IdeoVs)) | (after & BoundaryFlag.CJK)
-  );
-  return (
-    (!afterPunctuation || beforePunctuation || adjacentCJK ? DelimiterRunState.CanOpen : 0) |
-    (!beforePunctuation || afterPunctuation || adjacentCJK ? DelimiterRunState.CanClose : 0)
-  );
-}
-
 function canPair(opener: DelimiterRun, closer: DelimiterRun): boolean {
-  if (
-    closer.config.bits & DelimiterConfigFlag.MatchWholeRun &&
-    (opener.state & DelimiterRunState.LengthModuloMask) !==
-    (closer.state & DelimiterRunState.LengthModuloMask)
-  ) {
-    return false;
+  if (closer.config.matchWholeRun) {
+    return opener.remaining === closer.remaining;
   }
-  if (
-    closer.config.bits & DelimiterConfigFlag.RuleOfThree && (
-      opener.state & DelimiterRunState.CanClose || closer.state & DelimiterRunState.CanOpen
-    )
-  ) {
-    // Encoded modulo 1 and 2 are the only invalid rule-of-three sum.
-    return (
-      (opener.state & DelimiterRunState.LengthModuloMask) +
-      (closer.state & DelimiterRunState.LengthModuloMask) !== DelimiterRunState.LengthModuloMask
-    );
+  if (closer.config.ruleOfThree && (opener.canClose || closer.canOpen)) {
+    // Modulo 1 and 2 are the only pair whose sum is divisible by 3 without both being multiples of 3.
+    return opener.lengthMod3 + closer.lengthMod3 !== 3;
   }
   return true;
 }
@@ -128,23 +74,43 @@ export class DelimiterStack {
     const offset = inlineTokenStart(tokens, tokenIndex);
     const end = inlineTokenEnd(tokens, tokenIndex);
     const length = end - offset;
-    if (
-      config.bits & DelimiterConfigFlag.MatchWholeRun && (
-        length > 2 || !(length === 1 ? config.single : config.double)
-      )
-    ) {
+    if (config.matchWholeRun && (length > 2 || !(length === 1 ? config.single : config.double))) {
       return;
     }
-    const delimiterFlanking = flanking(source, offset, end, config);
-    if (delimiterFlanking !== 0) {
+    const before = boundaryBefore(source, offset, config.cjk);
+    const after = boundaryAfter(source, end, config.cjk);
+    const beforeSpace = (before & BoundaryFlag.Whitespace) !== 0;
+    const afterSpace = (after & BoundaryFlag.Whitespace) !== 0;
+    let canOpen: boolean;
+    let canClose: boolean;
+    if (beforeSpace || afterSpace) {
+      canOpen = !afterSpace;
+      canClose = !beforeSpace;
+    }
+    else {
+      const beforePunctuation = (before & delimiterPunctuationMask) !== 0;
+      const afterPunctuation = (after & delimiterPunctuationMask) !== 0;
+      if (!config.allowIntraword) {
+        canOpen = beforePunctuation;
+        canClose = afterPunctuation;
+      }
+      else {
+        const adjacentCJK = config.cjk && (
+          before & (BoundaryFlag.CJK | BoundaryFlag.IdeoVs) | after & BoundaryFlag.CJK
+        ) !== 0;
+        canOpen = !afterPunctuation || beforePunctuation || adjacentCJK;
+        canClose = !beforePunctuation || afterPunctuation || adjacentCJK;
+      }
+    }
+    if (canOpen || canClose) {
       this.#runs.push({
         tokenIndex,
         config,
         start: offset,
         remaining: length,
-        state: delimiterFlanking | (
-          (length % DelimiterRunLayout.LengthModuloCount) << DelimiterRunLayout.OriginalLengthModuloShift
-        ),
+        lengthMod3: length % 3,
+        canOpen,
+        canClose,
       });
     }
   }
@@ -160,25 +126,23 @@ export class DelimiterStack {
         start--;
       }
     }
-    if (start === end) {
+    if (end - start < 2) {
+      runs.length = start;
       return;
     }
-    const openersBottom: number[] = [];
+    let openersBottom: number[] | undefined;
     // Consumed slots in this scope hold unmatched openers in source order.
     let top = start;
     for (let index = start; index < end; index++) {
       const closer = runs[index];
-      if (!(closer.state & DelimiterRunState.CanClose)) {
+      if (!closer.canClose) {
         runs[top++] = closer;
         continue;
       }
-      const bottomSlotBase: number = closer.config.bits >>> DelimiterConfigLayout.BottomSlotBaseShift;
-      // Each config owns two groups of three remainder classes; can-open selects the second group.
-      const bottomSlot = bottomSlotBase +
-        (closer.state & DelimiterRunState.CanOpen ? DelimiterRunLayout.LengthModuloCount : 0) +
-        (closer.state >> DelimiterRunLayout.OriginalLengthModuloShift);
+      // Each config owns two groups of three remainder classes; canOpen selects the second group.
+      const bottomSlot = closer.config.bottomSlotBase + (closer.canOpen ? 3 : 0) + closer.lengthMod3;
       // Keep failure bounds in token order because stack slots can be reused.
-      const bottom = openersBottom[bottomSlot] ?? 0;
+      const bottom = openersBottom?.[bottomSlot] ?? 0;
       while (closer.remaining) {
         let candidate = top - 1;
         while (candidate >= start && runs[candidate].tokenIndex >= bottom) {
@@ -189,8 +153,9 @@ export class DelimiterStack {
           candidate--;
         }
         if (candidate < start || runs[candidate].tokenIndex < bottom) {
+          openersBottom ??= [];
           openersBottom[bottomSlot] = closer.tokenIndex;
-          if (closer.state & DelimiterRunState.CanOpen) {
+          if (closer.canOpen) {
             runs[top++] = closer;
           }
           break;
@@ -198,13 +163,10 @@ export class DelimiterStack {
         const opener = runs[candidate];
         const use = opener.remaining >= 2 && closer.remaining >= 2 && closer.config.double ? 2 : 1;
         const openEnd = opener.start + opener.remaining;
-        const openStart = openEnd - use;
-        const closeStart = closer.start;
-        const closeEnd = closeStart + use;
         // Partial delimiters always define a single replacement; unsupported whole runs were filtered before matching.
         const openKind = use === 2 ? closer.config.double! : closer.config.single!;
-        this.#record(tokens, opener.tokenIndex, openStart, openEnd, openKind);
-        this.#record(tokens, closer.tokenIndex, closeStart, closeEnd, openKind + 1);
+        this.#record(tokens, opener.tokenIndex, openEnd - use, openEnd, openKind);
+        this.#record(tokens, closer.tokenIndex, closer.start, closer.start + use, openKind + 1);
         opener.remaining -= use;
         closer.start += use;
         closer.remaining -= use;
@@ -232,8 +194,8 @@ export class DelimiterStack {
 }
 
 export function emitResolvedTokens(
-  tokens: InlineTokenStream,
-  replacements: readonly DelimiterReplacement[][] = emptyArray,
+  tokens: number[],
+  replacements?: readonly DelimiterReplacement[][],
 ): InlineTokenStream {
   let end = inlineTokenCount(tokens);
   let index = 0;
@@ -244,24 +206,29 @@ export function emitResolvedTokens(
     return tokens;
   }
   // Past the last partial match, trailing raw markers remain implicit source text.
-  const limit = Math.max(index, replacements.length);
+  const limit = replacements ? Math.max(index, replacements.length) : index;
   while (end > limit && inlineTokenKind(tokens, end - 1) < InlineRole.Text) {
     end--;
   }
-  const result = tokens.slice(0, index * InlineTokenField.Stride);
+  let write = index * InlineTokenField.Stride;
+  // Without partial splits each input token emits at most one record, so compact in place.
+  const result = replacements ? tokens.slice(0, write) : tokens;
   for (; index < end; index++) {
-    const kind = inlineTokenKind(tokens, index);
+    const field = index * InlineTokenField.Stride;
+    const kind = tokens[field];
     if (kind >= InlineRole.Text) {
-      const field = index * InlineTokenField.Stride;
-      result.push(
+      writeInlineToken(
+        result,
+        write,
         kind,
         tokens[field + InlineTokenField.Start],
         tokens[field + InlineTokenField.End],
         tokens[field + InlineTokenField.Data],
       );
+      write += InlineTokenField.Stride;
     }
     else if (kind !== InlineKind.None) {
-      const matched = replacements[index];
+      const matched = replacements?.[index];
       let last: DelimiterReplacement | undefined;
       if (matched) {
         // Closing matches arrive in source order, followed by opening matches in reverse.
@@ -269,19 +236,25 @@ export function emitResolvedTokens(
         let right = matched.length;
         while (left < right) {
           last = matched[left].kind & 1 ? matched[left++] : matched[--right];
-          appendInlineToken(result, last.kind, last.start, last.end);
+          writeInlineToken(result, write, last.kind, last.start, last.end);
+          write += InlineTokenField.Stride;
         }
       }
       // A decorator may attach to the literal portion left after a marker run.
       if (inlineTokenKind(tokens, index + 1) >= InlineRole.Decorate) {
-        const start = last?.end ?? inlineTokenStart(tokens, index);
-        const end = inlineTokenEnd(tokens, index);
-        if (start < end) {
-          appendInlineToken(result, InlineKind.LiteralText, start, end);
+        const start = last?.end ?? tokens[field + InlineTokenField.Start];
+        const tokenEnd = tokens[field + InlineTokenField.End];
+        if (start < tokenEnd) {
+          writeInlineToken(result, write, InlineKind.LiteralText, start, tokenEnd);
+          write += InlineTokenField.Stride;
         }
       }
     }
   }
+  if (write === 0) {
+    return emptyArray;
+  }
+  result.length = write;
   return result;
 }
 
@@ -292,12 +265,11 @@ export function resolveDelimiterConfigs(configs: DelimiterConfig[], cjk: boolean
     delimiters[config.token] = {
       single: config.single,
       double: config.double,
-      bits:
-        (i * DelimiterConfigLayout.BottomSlotsPerConfig << DelimiterConfigLayout.BottomSlotBaseShift) |
-        (config.allowIntraword !== false ? DelimiterConfigFlag.AllowIntraword : 0) |
-        (config.pairing.kind === "whole" ? DelimiterConfigFlag.MatchWholeRun : 0) |
-        (config.pairing.kind === "partial" && config.pairing.ruleOfThree ? DelimiterConfigFlag.RuleOfThree : 0) |
-        (cjk ? DelimiterConfigFlag.CJK : 0),
+      allowIntraword: config.allowIntraword !== false,
+      matchWholeRun: config.pairing.kind === "whole",
+      ruleOfThree: config.pairing.kind === "partial" && Boolean(config.pairing.ruleOfThree),
+      cjk,
+      bottomSlotBase: i * 6,
     };
   }
   return delimiters;

@@ -50,6 +50,22 @@ export function inlineTokenText(
   );
 }
 
-export function appendInlineToken(target: number[], kind: number, start: number, end: number, data = 0): void {
+type InlineTokenArgs = [kind: number, start: number, end: number, data?: number];
+
+export const appendInlineToken: (
+  target: number[],
+  ...args: InlineTokenArgs
+) => void = (target, kind, start, end, data = 0) => {
   target.push(kind, start, end, data);
-}
+};
+
+export const writeInlineToken: (
+  target: number[],
+  field: number,
+  ...args: InlineTokenArgs
+) => void = (target, field, kind, start, end, data = 0) => {
+  target[field | InlineTokenField.Kind] = kind;
+  target[field | InlineTokenField.Start] = start;
+  target[field | InlineTokenField.End] = end;
+  target[field | InlineTokenField.Data] = data;
+};
