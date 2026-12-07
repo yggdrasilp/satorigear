@@ -1,4 +1,3 @@
-import { htmlBlockNames, htmlRawNames } from "micromark-util-html-tag-name";
 import { type BlockLines, isBlankLine, trimLineWhitespaceEnd } from "../../block/lines.ts";
 import { Character } from "../../constants/character.ts";
 import { InlineKind } from "../../constants/inline.ts";
@@ -7,8 +6,15 @@ import { appendInlineToken, inlineTokenText } from "../../inline/tokens.ts";
 import { isAsciiDigit, isAsciiLetter } from "../utils.ts";
 import type { SyntaxFeature } from "../types.ts";
 
-const htmlBlockTags = new Set(htmlBlockNames);
-const htmlRawTerminators = new Map(htmlRawNames.map((tag) => [tag, new RegExp(`</${tag}>`, "gi")]));
+const htmlBlockTags = new Set((
+  `address,article,aside,base,basefont,blockquote,body,caption,center,col,colgroup,` +
+  `dd,details,dialog,dir,div,dl,dt,fieldset,figcaption,figure,footer,form,frame,frameset,` +
+  `h1,h2,h3,h4,h5,h6,head,header,hr,html,iframe,legend,li,link,main,menu,menuitem,nav,noframes,` +
+  `ol,optgroup,option,p,param,search,section,summary,table,tbody,td,tfoot,th,thead,title,tr,track,ul`
+).split(","));
+const htmlRawTerminators = new Map(
+  ["pre", "script", "style", "textarea"].map((tag) => [tag, new RegExp(`</${tag}>`, "gi")]),
+);
 const htmlComment = /<!--(?:-?>|.*?-->)/sy;
 // eslint-disable-next-line no-control-regex -- URI autolinks exclude ASCII controls.
 const uriAutolink = /[A-Z][A-Z0-9+.\-]{1,31}:[^\x00-\x20\x7f<>]*/;

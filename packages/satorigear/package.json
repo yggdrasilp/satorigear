@@ -24,7 +24,6 @@
     "test": "vitest"
   },
   "dependencies": {
-    "@types/mdast": "catalog:",
-    "micromark-util-html-tag-name": "catalog:"
+    "@types/mdast": "catalog:"
   }
 }
