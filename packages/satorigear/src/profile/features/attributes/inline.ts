@@ -72,18 +72,6 @@ export const inlineScans: InlineFeature["scans"] = [
         return textEnd;
       }
 
-      const previous = inlineTokenCount(tokens) - 1;
-      const previousEnd = previous >= 0 ? inlineTokenEnd(tokens, previous) : 0;
-      if (
-        previousEnd < start && (
-          previous >= 0 && inlineTokenKind(tokens, previous) === InlineKind.Attributes ||
-          hasVisibleText(source, previousEnd, start)
-        )
-      ) {
-        // The decorator needs the preceding source gap to exist as a node before it runs.
-        appendInlineToken(tokens, InlineKind.LiteralText, previousEnd, start);
-      }
-
       appendInlineToken(
         tokens,
         InlineKind.Attributes,
@@ -95,15 +83,13 @@ export const inlineScans: InlineFeature["scans"] = [
       );
 
       if (!hasVisibleText(source, end, source.length)) {
-        for (let index = inlineTokenCount(tokens) - 1; index >= 0; index--) {
-          const kind = inlineTokenKind(tokens, index);
+        const last = inlineTokenCount(tokens) - 1;
+        let boundary = start;
+        for (let index = last; index >= 0; index--) {
           if (
-            kind === InlineKind.LiteralText &&
-            !hasVisibleText(source, inlineTokenStart(tokens, index), inlineTokenEnd(tokens, index))
+            inlineTokenKind(tokens, index) !== InlineKind.Attributes ||
+            index < last && hasVisibleText(source, inlineTokenEnd(tokens, index), boundary)
           ) {
-            continue;
-          }
-          if (kind !== InlineKind.Attributes) {
             break;
           }
           setInlineTokenData(
@@ -111,6 +97,7 @@ export const inlineScans: InlineFeature["scans"] = [
             index,
             inlineTokenData(tokens, index) | AttributeFlag.Terminal,
           );
+          boundary = inlineTokenStart(tokens, index);
         }
       }
       return end;

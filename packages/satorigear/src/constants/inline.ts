@@ -18,8 +18,7 @@ export const enum InlineKind {
   BracketOpen,
   BracketClose,
 
-  LiteralText = InlineRole.Text,
-  Escape,
+  Escape = InlineRole.Text,
   Entity,
   Newline,
   // An unmatched resource tail still decodes escapes and entities.

@@ -160,12 +160,15 @@ function appendTextRange(context: InlineBuildContext, output: InlineOutput, trim
           appendGap(context, output, output.end, childStart);
         }
         const build = context.profile.builders[kind] as InlineTextBuilder;
-        appendText(context, output, build(index, context), childStart, childEnd, kind === InlineKind.LiteralText);
+        appendText(context, output, build(index, context), childStart, childEnd, false);
       }
       index++;
       continue;
     }
     const childEnd = inlineTokenEnd(context.tokens, index);
+    if (childStart > output.end && trimLineWhitespaceEnd(context.view.text, output.end, childStart) > output.end) {
+      appendGap(context, output, output.end, childStart);
+    }
     finishText(context, output);
     const sourceStart = context.view.mapOffset(childStart);
     const sourceSpan = {

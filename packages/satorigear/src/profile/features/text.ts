@@ -42,13 +42,6 @@ export const feature: SyntaxFeature = {
     builds: [
       {
         kind: "text",
-        token: InlineKind.LiteralText,
-        build(tokenIndex, context) {
-          return inlineTokenText(context.view.text, context.tokens, tokenIndex);
-        },
-      },
-      {
-        kind: "text",
         token: InlineKind.Escape,
         build(tokenIndex, context) {
           return inlineTokenText(context.view.text, context.tokens, tokenIndex, 1, 0);

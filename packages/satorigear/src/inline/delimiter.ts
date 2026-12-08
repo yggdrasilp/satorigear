@@ -229,23 +229,13 @@ export function emitResolvedTokens(
     }
     else if (kind !== InlineKind.None) {
       const matched = replacements?.[index];
-      let last: DelimiterReplacement | undefined;
       if (matched) {
         // Closing matches arrive in source order, followed by opening matches in reverse.
         let left = 0;
         let right = matched.length;
         while (left < right) {
-          last = matched[left].kind & 1 ? matched[left++] : matched[--right];
-          writeInlineToken(result, write, last.kind, last.start, last.end);
-          write += InlineTokenField.Stride;
-        }
-      }
-      // A decorator may attach to the literal portion left after a marker run.
-      if (inlineTokenKind(tokens, index + 1) >= InlineRole.Decorate) {
-        const start = last?.end ?? tokens[field + InlineTokenField.Start];
-        const tokenEnd = tokens[field + InlineTokenField.End];
-        if (start < tokenEnd) {
-          writeInlineToken(result, write, InlineKind.LiteralText, start, tokenEnd);
+          const item = matched[left].kind & 1 ? matched[left++] : matched[--right];
+          writeInlineToken(result, write, item.kind, item.start, item.end);
           write += InlineTokenField.Stride;
         }
       }
