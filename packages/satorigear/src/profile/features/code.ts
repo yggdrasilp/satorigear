@@ -111,8 +111,7 @@ export const feature: SyntaxFeature = {
           if (end < 0) {
             return openEnd;
           }
-          appendInlineToken(tokens, InlineKind.CodeSpan, start, end, markerLength);
-          return end;
+          return appendInlineToken(tokens, InlineKind.CodeSpan, start, end, markerLength);
         },
       },
     ],

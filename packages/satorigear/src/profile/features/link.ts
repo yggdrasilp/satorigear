@@ -111,9 +111,7 @@ function scanLinkTail(source: string, start: number, tokens: number[]): number {
   }
   const prefixEnd = destinationBoundary.lastIndex - 1;
   if (source.charCodeAt(prefixEnd) === Character.RightParenthesis) {
-    const end = prefixEnd + 1;
-    appendInlineToken(tokens, InlineKind.LinkTail, start, end);
-    return end;
+    return appendInlineToken(tokens, InlineKind.LinkTail, start, prefixEnd + 1);
   }
   let offset = skipWhitespace(source, contentStart);
   if (source.charCodeAt(offset) !== Character.RightParenthesis) {
@@ -126,10 +124,8 @@ function scanLinkTail(source: string, start: number, tokens: number[]): number {
       return -1;
     }
   }
-  const end = start + 1;
   // Defer general tails via BracketClose (data = closeEnd) so line endings and inline syntax stay intact unless paired.
-  appendInlineToken(tokens, InlineKind.BracketClose, start, end, offset + 1);
-  return end;
+  return appendInlineToken(tokens, InlineKind.BracketClose, start, start + 1, offset + 1);
 }
 
 function phrasingText(children: readonly PhrasingContent[]): string {
@@ -250,17 +246,13 @@ export const feature: SyntaxFeature = {
           if (source.charCodeAt(start + 1) !== Character.LeftSquareBracket) {
             return start + 1;
           }
-          const end = start + 2;
-          appendInlineToken(tokens, InlineKind.ImageOpen, start, end);
-          return end;
+          return appendInlineToken(tokens, InlineKind.ImageOpen, start, start + 2);
         },
       },
       {
         marker: Character.LeftSquareBracket,
         scan(source, start, tokens) {
-          const end = start + 1;
-          appendInlineToken(tokens, InlineKind.BracketOpen, start, end);
-          return end;
+          return appendInlineToken(tokens, InlineKind.BracketOpen, start, start + 1);
         },
       },
       {
@@ -270,8 +262,7 @@ export const feature: SyntaxFeature = {
           if (end >= 0) {
             return end;
           }
-          appendInlineToken(tokens, InlineKind.BracketClose, start, start + 1);
-          return start + 1;
+          return appendInlineToken(tokens, InlineKind.BracketClose, start, start + 1);
         },
       },
     ],

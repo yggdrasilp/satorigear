@@ -55,8 +55,9 @@ type InlineTokenArgs = [kind: number, start: number, end: number, data?: number]
 export const appendInlineToken: (
   target: number[],
   ...args: InlineTokenArgs
-) => void = (target, kind, start, end, data = 0) => {
+) => number = (target, kind, start, end, data = 0) => {
   target.push(kind, start, end, data);
+  return end;
 };
 
 export const writeInlineToken: (

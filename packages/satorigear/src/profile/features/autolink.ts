@@ -318,8 +318,7 @@ const inlineScans: InlineFeature["scans"] = [
       if (!matchesAsciiWord(source, schemeStart, "http") || !hasUrlBoundary(source, schemeStart)) {
         return -1;
       }
-      appendInlineToken(tokens, InlineKind.AutolinkCandidate, schemeStart, start + 2, AutolinkMode.Scheme);
-      return start + 2;
+      return appendInlineToken(tokens, InlineKind.AutolinkCandidate, schemeStart, start + 2, AutolinkMode.Scheme);
     },
   },
   {
@@ -329,8 +328,7 @@ const inlineScans: InlineFeature["scans"] = [
       if (!matchesAsciiWord(source, wwwStart, "www") || !hasUrlBoundary(source, wwwStart)) {
         return -1;
       }
-      appendInlineToken(tokens, InlineKind.AutolinkCandidate, wwwStart, start + 1, AutolinkMode.WWW);
-      return start + 1;
+      return appendInlineToken(tokens, InlineKind.AutolinkCandidate, wwwStart, start + 1, AutolinkMode.WWW);
     },
   },
   {
@@ -339,8 +337,7 @@ const inlineScans: InlineFeature["scans"] = [
       if (!isEmailLocalChar(source.charCodeAt(start - 1)) || !isEmailDomainChar(source.charCodeAt(start + 1))) {
         return -1;
       }
-      appendInlineToken(tokens, InlineKind.AutolinkCandidate, start, start + 1, AutolinkMode.Email);
-      return start + 1;
+      return appendInlineToken(tokens, InlineKind.AutolinkCandidate, start, start + 1, AutolinkMode.Email);
     },
   },
 ];

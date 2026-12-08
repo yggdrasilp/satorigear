@@ -24,8 +24,7 @@ function createFormatting(
       marker,
       scan(source, start, tokens) {
         const end = findMarkerRunEnd(source, start, marker);
-        appendInlineToken(tokens, delimiter.token, start, end);
-        return end;
+        return appendInlineToken(tokens, delimiter.token, start, end);
       },
     },
     builder: {

@@ -48,8 +48,7 @@ function scanHardBreak(source: string, start: number, tokens: number[]): number 
     from = trimLineWhitespaceEnd(source, 0, from - 1);
   }
   const end = findLineEndingEnd(source, start);
-  appendInlineToken(tokens, InlineKind.HardBreak, from, end);
-  return end;
+  return appendInlineToken(tokens, InlineKind.HardBreak, from, end);
 }
 
 function scanLineEnding(source: string, start: number, tokens: number[]): number {
@@ -59,12 +58,9 @@ function scanLineEnding(source: string, start: number, tokens: number[]): number
     while (source.charCodeAt(spaces - 1) === Character.Space) {
       spaces--;
     }
-    appendInlineToken(tokens, InlineKind.HardBreak, spaces, next);
+    return appendInlineToken(tokens, InlineKind.HardBreak, spaces, next);
   }
-  else {
-    appendInlineToken(tokens, InlineKind.Newline, start, next);
-  }
-  return next;
+  return appendInlineToken(tokens, InlineKind.Newline, start, next);
 }
 
 const blockStarts: BlockFeature["starts"] = [

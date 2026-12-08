@@ -179,21 +179,18 @@ export const feature: SyntaxFeature = {
           }
           if (next === Character.ExclamationMark && source.startsWith("--", start + 2)) {
             const end = findPatternEnd(source, start, htmlComment);
-            if (end >= 0) {
-              appendInlineToken(tokens, InlineKind.InlineHtml, start, end);
-              return end;
+            if (end < 0) {
+              return start + 1;
             }
-            return start + 1;
+            return appendInlineToken(tokens, InlineKind.InlineHtml, start, end);
           }
           const autolinkEnd = findPatternEnd(source, start, angleAutolink);
           if (autolinkEnd >= 0) {
-            appendInlineToken(tokens, InlineKind.Autolink, start, autolinkEnd);
-            return autolinkEnd;
+            return appendInlineToken(tokens, InlineKind.Autolink, start, autolinkEnd);
           }
           const htmlEnd = findPatternEnd(source, start, inlineHtml);
           if (htmlEnd >= 0) {
-            appendInlineToken(tokens, InlineKind.InlineHtml, start, htmlEnd);
-            return htmlEnd;
+            return appendInlineToken(tokens, InlineKind.InlineHtml, start, htmlEnd);
           }
           return start + 1;
         },

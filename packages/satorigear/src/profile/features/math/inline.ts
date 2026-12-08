@@ -19,8 +19,7 @@ export function createMathScanRule(singleDollarTextMath: boolean): InlineScanRul
       if (end < 0) {
         return openEnd;
       }
-      appendInlineToken(tokens, InlineKind.MathText, start, end, markerLength);
-      return end;
+      return appendInlineToken(tokens, InlineKind.MathText, start, end, markerLength);
     },
   };
 }

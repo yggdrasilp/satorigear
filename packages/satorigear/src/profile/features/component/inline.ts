@@ -21,8 +21,7 @@ export const inlineScans: InlineFeature["scans"] = [
       if (end === void 0) {
         return -1;
       }
-      appendInlineToken(tokens, InlineKind.InlineComponent, start, end);
-      return end;
+      return appendInlineToken(tokens, InlineKind.InlineComponent, start, end);
     },
   },
 ];

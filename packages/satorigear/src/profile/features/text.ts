@@ -16,8 +16,7 @@ export const feature: SyntaxFeature = {
           if (matchEnd < 0) {
             return start + 1;
           }
-          appendInlineToken(tokens, InlineKind.Entity, start, matchEnd);
-          return matchEnd;
+          return appendInlineToken(tokens, InlineKind.Entity, start, matchEnd);
         },
       },
       {
@@ -27,13 +26,10 @@ export const feature: SyntaxFeature = {
           if (next === Character.LineFeed || next === Character.CarriageReturn) {
             // One hard-break token covers the backslash, the line ending, and any following spaces.
             const offset = findLineEndingEnd(source, start + 1);
-            appendInlineToken(tokens, InlineKind.HardBreak, start, offset);
-            return offset;
+            return appendInlineToken(tokens, InlineKind.HardBreak, start, offset);
           }
           if (isAsciiPunctuation(next)) {
-            const end = start + 2;
-            appendInlineToken(tokens, InlineKind.Escape, start, end);
-            return end;
+            return appendInlineToken(tokens, InlineKind.Escape, start, start + 2);
           }
           return start + 1;
         },

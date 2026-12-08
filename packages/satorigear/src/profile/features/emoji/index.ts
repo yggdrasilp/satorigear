@@ -32,9 +32,7 @@ export const feature: SyntaxFeature = {
           if (end === start + 1 || code !== Character.Colon) {
             return -1;
           }
-          end++;
-          appendInlineToken(tokens, InlineKind.Emoji, start, end);
-          return end;
+          return appendInlineToken(tokens, InlineKind.Emoji, start, ++end);
         },
       },
     ],

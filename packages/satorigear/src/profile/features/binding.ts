@@ -39,9 +39,7 @@ export const feature: SyntaxFeature = {
           if (valueStart >= valueEnd) {
             return -1;
           }
-          const end = close + 2;
-          appendInlineToken(tokens, InlineKind.Binding, start, end, valueEnd);
-          return end;
+          return appendInlineToken(tokens, InlineKind.Binding, start, close + 2, valueEnd);
         },
       },
     ],
