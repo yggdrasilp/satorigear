@@ -50,7 +50,7 @@ const boundaryAscii = new Uint8Array([
 ]);
 /* eslint-enable antfu/consistent-list-newline, style/array-element-newline */
 
-function isNonAsciiWhitespace(code: number): boolean {
+export function isNonAsciiWhitespace(code: number): boolean {
   if (code >= Character.EnQuad && code <= Character.HairSpace) {
     return true;
   }

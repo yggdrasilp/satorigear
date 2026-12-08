@@ -27,6 +27,10 @@ export function isAsciiLetter(code: number): boolean {
   );
 }
 
+export function isAsciiAlphaNumeric(code: number): boolean {
+  return isAsciiLetter(code) || isAsciiDigit(code);
+}
+
 export function isLowercaseLetter(code: number): boolean {
   return code >= Character.LatinSmallLetterA && code <= Character.LatinSmallLetterZ;
 }

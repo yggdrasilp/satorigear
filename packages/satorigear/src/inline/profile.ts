@@ -42,7 +42,7 @@ export interface InlineFeature {
 }
 
 export interface InlineProfile {
-  builders: readonly (InlineBuilder | undefined)[];
+  builds: readonly (InlineBuilder | undefined)[];
   resolve: InlineResolver;
   tokenize: InlineTokenizer;
 }
@@ -51,7 +51,7 @@ export function createInlineProfile(
   features: readonly InlineFeature[],
   resolverOptions: InlineResolverOptions,
 ): InlineProfile {
-  const builders: (InlineBuilder | undefined)[] = [];
+  const builds: (InlineBuilder | undefined)[] = [];
   const delimiters: DelimiterConfig[] = [];
   const scanRules: InlineScanRule[] = [];
 
@@ -69,13 +69,13 @@ export function createInlineProfile(
     for (const rule of build) {
       switch (rule.kind) {
         case "decorate": {
-          builders[rule.token] = rule.apply;
+          builds[rule.token] = rule.apply;
           break;
         }
         case "leaf":
         case "text":
         case "pair": {
-          builders[rule.token] = rule.build;
+          builds[rule.token] = rule.build;
           break;
         }
       }
@@ -83,7 +83,7 @@ export function createInlineProfile(
   }
 
   return {
-    builders,
+    builds,
     resolve: createInlineResolver(resolverOptions, delimiters),
     tokenize: createInlineTokenizer(scanRules, resolverOptions.breaks),
   };

@@ -1,6 +1,6 @@
 import { trimLineWhitespaceStart } from "../../../block/lines.ts";
 import { Character } from "../../../constants/character.ts";
-import { isAsciiDigit, isAsciiLetter, isSpaceTabOrLineEnding } from "../../utils.ts";
+import { isAsciiAlphaNumeric, isAsciiLetter, isSpaceTabOrLineEnding } from "../../utils.ts";
 import type { Attributes, AttributeValue } from "./types.ts";
 
 function closingBracket(code: number): number {
@@ -131,8 +131,7 @@ function scanAttributes(
     while (true) {
       code = source.charCodeAt(offset);
       if (
-        !isAsciiLetter(code) &&
-        !isAsciiDigit(code) &&
+        !isAsciiAlphaNumeric(code) &&
         code !== Character.LowLine &&
         code !== Character.HyphenMinus
       ) {

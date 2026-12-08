@@ -297,37 +297,6 @@ export const feature: SyntaxFeature = {
         build: buildInlineReferenceImage,
       },
       {
-        kind: "leaf",
-        token: InlineKind.Autolink,
-        build(tokenIndex, position, context) {
-          const label = inlineTokenText(context.view.text, context.tokens, tokenIndex, 1);
-          return {
-            type: "link",
-            url: label.includes(":") ? label : `mailto:${label}`,
-            title: null,
-            children: [
-              {
-                type: "text",
-                value: label,
-                position: {
-                  start: {
-                    line: position.start.line,
-                    column: position.start.column + 1,
-                    offset: position.start.offset + 1,
-                  },
-                  end: {
-                    line: position.end.line,
-                    column: position.end.column - 1,
-                    offset: position.end.offset - 1,
-                  },
-                },
-              },
-            ],
-            position,
-          };
-        },
-      },
-      {
         kind: "text",
         token: InlineKind.LinkTail,
         build: (tokenIndex, context) => decodeEntities(

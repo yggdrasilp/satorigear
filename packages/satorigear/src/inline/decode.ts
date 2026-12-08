@@ -1,5 +1,5 @@
 import { Character } from "../constants/character.ts";
-import { isAsciiDigit, isAsciiLetter, isAsciiPunctuation } from "../profile/utils.ts";
+import { isAsciiAlphaNumeric, isAsciiLetter, isAsciiPunctuation } from "../profile/utils.ts";
 import { buckets } from "./entities.ts";
 
 type EntityBucket = Record<string, string | undefined>;
@@ -32,7 +32,7 @@ export function characterReferenceEnd(source: string, start: number): number {
       if (code === Character.Semicolon) {
         return offset + 1;
       }
-      if (!isAsciiLetter(code) && !isAsciiDigit(code)) {
+      if (!isAsciiAlphaNumeric(code)) {
         break;
       }
     }

@@ -3,7 +3,8 @@ import { Character } from "../../constants/character.ts";
 import { InlineKind } from "../../constants/inline.ts";
 import { findPatternEnd } from "../../inline/tokenizer.ts";
 import { appendInlineToken, inlineTokenText } from "../../inline/tokens.ts";
-import { isAsciiDigit, isAsciiLetter } from "../utils.ts";
+import { isAsciiAlphaNumeric, isAsciiLetter } from "../utils.ts";
+import { angleAutolink } from "./autolink.ts";
 import type { SyntaxFeature } from "../types.ts";
 
 const htmlBlockTags = new Set((
@@ -16,12 +17,6 @@ const htmlRawTerminators = new Map(
   ["pre", "script", "style", "textarea"].map((tag) => [tag, new RegExp(`</${tag}>`, "gi")]),
 );
 const htmlComment = /<!--(?:-?>|.*?-->)/sy;
-// eslint-disable-next-line no-control-regex -- URI autolinks exclude ASCII controls.
-const uriAutolink = /[A-Z][A-Z0-9+.\-]{1,31}:[^\x00-\x20\x7f<>]*/;
-const emailLocal = /[\w!#$%&'*+\-/=?^`{|}~.]+/;
-// At a dot or the closing angle, the boundary requires a final alphanumeric.
-const domainLabel = /[A-Z0-9][A-Z0-9-]{0,62}\b/;
-const autolink = new RegExp(`<(?:${uriAutolink.source}|${emailLocal.source}@${domainLabel.source}(?:\\.${domainLabel.source})*)>`, "iy");
 const inlineHtml = /<[A-Za-z][A-Za-z0-9-]*(?:[ \t\n\r]+[A-Za-z_:][\w.:-]*(?:[ \t\n\r]*=[ \t\n\r]*(?:[^ \t\n\r"'=<>`]+|'[^']*'|"[^"]*"))?)*[ \t\n\r]*\/?>|<\/[A-Za-z][A-Za-z0-9-]*[ \t\n\r]*>|<\?[\s\S]*?\?>|<![A-Za-z][\s\S]*?>|<!\[CDATA\[[\s\S]*?\]\]>/y;
 
 function findHtmlBlockEnd(
@@ -92,7 +87,7 @@ function htmlTerminator(
   let tagEnd = tagStart + 1;
   while (tagEnd < lineEnd) {
     const charCode = source.charCodeAt(tagEnd);
-    if (!isAsciiLetter(charCode) && !isAsciiDigit(charCode) && charCode !== Character.HyphenMinus) {
+    if (!isAsciiAlphaNumeric(charCode) && charCode !== Character.HyphenMinus) {
       break;
     }
     tagEnd++;
@@ -190,12 +185,10 @@ export const feature: SyntaxFeature = {
             }
             return start + 1;
           }
-          if (next !== Character.Solidus) {
-            const autolinkEnd = findPatternEnd(source, start, autolink);
-            if (autolinkEnd >= 0) {
-              appendInlineToken(tokens, InlineKind.Autolink, start, autolinkEnd);
-              return autolinkEnd;
-            }
+          const autolinkEnd = findPatternEnd(source, start, angleAutolink);
+          if (autolinkEnd >= 0) {
+            appendInlineToken(tokens, InlineKind.Autolink, start, autolinkEnd);
+            return autolinkEnd;
           }
           const htmlEnd = findPatternEnd(source, start, inlineHtml);
           if (htmlEnd >= 0) {

@@ -12,6 +12,7 @@ import {
 } from "../inline/tokens.ts";
 import { emptyArray } from "../primitives.ts";
 import { attributesEnd } from "./features/attributes/shared.ts";
+import { resolveAutolinkLiterals } from "./features/autolink.ts";
 import { matchesFootnote } from "./features/footnote.ts";
 import { referenceIdentifier } from "./utils.ts";
 import type { DefinitionLookup } from "../block/tokens.ts";
@@ -191,6 +192,7 @@ function resolvePairs(
   let literalLabelEnd = -1;
   let resourceLabelEnd = -1;
   let consumedEnd = -1;
+  let hasAutolink = false;
 
   for (let index = start; index < end; index++) {
     const field = index * InlineTokenField.Stride;
@@ -206,6 +208,11 @@ function resolvePairs(
         }
       }
       tokens[field | InlineTokenField.Kind] = InlineKind.None;
+      continue;
+    }
+
+    if (kind === InlineKind.AutolinkCandidate) {
+      hasAutolink = true;
       continue;
     }
 
@@ -304,7 +311,8 @@ function resolvePairs(
     }
     scopes?.close(tokens, open);
   }
-  return scopes?.finish(tokens) ?? emitResolvedTokens(tokens);
+  const result = scopes?.finish(tokens) ?? emitResolvedTokens(tokens);
+  return hasAutolink ? resolveAutolinkLiterals(source, result as number[]) : result;
 }
 
 export function createInlineResolver(
@@ -319,7 +327,7 @@ export function createInlineResolver(
     const end = inlineTokenCount(tokens);
     while (start < end) {
       const kind = inlineTokenKind(tokens, start);
-      if (kind >= InlineRole.Text) {
+      if (kind >= InlineRole.Text && kind !== InlineKind.AutolinkCandidate) {
         start++;
         continue;
       }
@@ -332,7 +340,7 @@ export function createInlineResolver(
       let close = start + 1;
       while (close < end) {
         const inner = inlineTokenKind(tokens, close);
-        if (inner < InlineRole.Text || inner === InlineKind.LinkTail) {
+        if (inner < InlineRole.Text || inner === InlineKind.LinkTail || inner === InlineKind.AutolinkCandidate) {
           break;
         }
         close++;

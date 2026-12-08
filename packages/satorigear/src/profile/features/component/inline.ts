@@ -9,10 +9,9 @@ import {
 } from "../../../inline/tokens.ts";
 import { componentNameEnd, normalizeComponentName } from "./shared.ts";
 import type { InlinePairBuilder } from "../../../fragment/inline.ts";
-import type { InlineBuildRule } from "../../../inline/profile.ts";
-import type { InlineScanRule } from "../../../inline/tokenizer.ts";
+import type { InlineBuildRule, InlineFeature } from "../../../inline/profile.ts";
 
-export const inlineScans: readonly InlineScanRule[] = [
+export const inlineScans: InlineFeature["scans"] = [
   {
     marker: Character.Colon,
     scan(source, start, tokens) {

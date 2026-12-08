@@ -1,6 +1,7 @@
 import { type BlockFeature, createBlockProfile } from "../block/profile.ts";
 import { createInlineProfile, type InlineFeature } from "../inline/profile.ts";
 import { feature as featureAttributes } from "./features/attributes/index.ts";
+import { feature as featureAutolink } from "./features/autolink.ts";
 import { feature as featureBinding } from "./features/binding.ts";
 import { feature as featureBlockQuote } from "./features/blockquote.ts";
 import { feature as featureBreak } from "./features/break.ts";
@@ -30,6 +31,8 @@ export interface FeatureOptions {
    * @example `{.class #id foo="bar"}`
    */
   attributes?: boolean;
+  /** GFM autolink literals. */
+  autolinkLiteral?: boolean;
   /**
    * Mustache-style interpolation with an optional fallback value.
    * @example `{{ interpolation || fallback }}`
@@ -81,6 +84,7 @@ export function createProfile(options: FeatureOptions = {}): SyntaxProfile {
     featureBlockQuote,
     featureList(options.taskList),
     featureCode,
+    featureAutolink(options.autolinkLiteral),
     featureHtml,
   ];
 

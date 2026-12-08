@@ -1,5 +1,5 @@
 import { Character } from "../../../constants/character.ts";
-import { isAsciiDigit, isAsciiLetter, isLowercaseLetter, isUppercaseLetter } from "../../utils.ts";
+import { isAsciiAlphaNumeric, isAsciiLetter, isLowercaseLetter, isUppercaseLetter } from "../../utils.ts";
 
 export function componentNameEnd(source: string, start: number, block: boolean): number | undefined {
   let code = source.charCodeAt(start);
@@ -10,8 +10,7 @@ export function componentNameEnd(source: string, start: number, block: boolean):
   while (end < source.length) {
     code = source.charCodeAt(end);
     if (
-      !isAsciiLetter(code) &&
-      !isAsciiDigit(code) &&
+      !isAsciiAlphaNumeric(code) &&
       code !== Character.DollarSign &&
       code !== Character.LowLine &&
       code !== Character.HyphenMinus && (

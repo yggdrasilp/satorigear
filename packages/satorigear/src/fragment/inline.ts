@@ -159,7 +159,7 @@ function appendTextRange(context: InlineBuildContext, output: InlineOutput, trim
         if (childStart > output.end) {
           appendGap(context, output, output.end, childStart);
         }
-        const build = context.profile.builders[kind] as InlineTextBuilder;
+        const build = context.profile.builds[kind] as InlineTextBuilder;
         appendText(context, output, build(index, context), childStart, childEnd, false);
       }
       index++;
@@ -175,7 +175,7 @@ function appendTextRange(context: InlineBuildContext, output: InlineOutput, trim
       start: sourceStart,
       end: childStart === childEnd ? sourceStart : context.view.mapEnd(childEnd),
     };
-    const decorate = context.profile.builders[kind] as InlineTokenDecorator;
+    const decorate = context.profile.builds[kind] as InlineTokenDecorator;
     if (decorate(index, sourceSpan, context, output)) {
       // A decorator can change the last child. Continue appending text only if that child is a text node.
       const previous = output.children.at(-1);
@@ -270,7 +270,7 @@ function buildFragment(context: InlineBuildContext, cursor: number, closer: Inli
         startOffset === endOffset ? sourceStart : context.view.mapEnd(endOffset),
       ),
     };
-    const build = context.profile.builders[kind];
+    const build = context.profile.builds[kind];
     const node = nested
       ? (build as InlinePairBuilder)(index, close, position, nested, context)
       : (build as InlineLeafBuilder)(index, position, context);

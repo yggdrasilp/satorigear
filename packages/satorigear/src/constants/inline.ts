@@ -23,6 +23,8 @@ export const enum InlineKind {
   Newline,
   // An unmatched resource tail still decodes escapes and entities.
   LinkTail,
+  // Survives delimiter emission and resolves to `Autolink` or drops in the final pass.
+  AutolinkCandidate,
 
   HardBreak = InlineRole.Leaf,
   CodeSpan,

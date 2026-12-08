@@ -32,6 +32,7 @@ export function createCommonmarkEngines(): readonly Engine[] {
 export function createFeatureEngines(): readonly Engine[] {
   const satorigear = createParser({
     features: {
+      autolinkLiteral: true,
       footnote: true,
       frontmatter: true,
       math: true,
