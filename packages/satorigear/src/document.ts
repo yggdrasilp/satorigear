@@ -1,7 +1,7 @@
-import type { Root, TopLevelContent } from "mdast";
-import { type BlockRecord, type BlockScanChange, BlockScanner, type SourceChange } from "./block/scanner.ts";
-import { type BlockBuildContext, buildBlockNode, createBuildContext } from "./fragment/block.ts";
-import { InlineRegionCursor, InlineRegionState, type ResolvedInlineRegion } from "./inline/region.ts";
+import type { Root } from "mdast";
+import { type BlockScanChange, BlockScanner, type SourceChange } from "./block/scanner.ts";
+import { buildBlockNode, createBuildContext } from "./fragment/block.ts";
+import { InlineRegionCursor, InlineRegionState } from "./inline/region.ts";
 import { shiftTail } from "./primitives.ts";
 import type { SyntaxProfile } from "./profile/types.ts";
 import type { SourcePosition, SourceSpan } from "./source-view.ts";
@@ -44,15 +44,6 @@ function applyEdits(source: string, edits: readonly TextEdit[]): SourceChange {
     nextSource: parts.join(""),
     offsetDelta: delta,
   };
-}
-
-function buildTreeBlock(
-  record: BlockRecord,
-  regions: readonly ResolvedInlineRegion[],
-  context: BlockBuildContext,
-): TopLevelContent {
-  context.cursor!.reset(regions);
-  return buildBlockNode(record.tokenStart, context);
 }
 
 function shiftPositions(
@@ -124,7 +115,7 @@ export class DocumentImpl implements Document {
     // A rescanned prefix with identical tokens can keep its tree when its source
     // and lookahead both end before the edit. Later offsets may have new line numbers.
     const matchedEnd = change?.oldRecordStart ?? 0;
-    while (rebuildStart < matchedEnd && records[rebuildStart].dependencyEnd < damageStart) {
+    while (rebuildStart < matchedEnd && records.dependencyEnd(rebuildStart) < damageStart) {
       rebuildStart++;
     }
     const firstChild = Math.min(rebuildStart, invalidatedBlocks[0] ?? rebuildStart);
@@ -155,11 +146,13 @@ export class DocumentImpl implements Document {
     ) {
       const index = invalidatedBlocks[invalidatedIndex++];
       if (index < rebuildStart) {
-        children[index] = buildTreeBlock(records[index], regionsByBlock[index], context);
+        context.cursor?.reset(regionsByBlock[index]);
+        children[index] = buildBlockNode(records.tokenStart(index), context);
       }
     }
     for (let index = rebuildStart; index < newRebuildEnd; index++) {
-      children[index] = buildTreeBlock(records[index], regionsByBlock[index], context);
+      context.cursor?.reset(regionsByBlock[index]);
+      children[index] = buildBlockNode(records.tokenStart(index), context);
     }
 
     // The scanner retains a suffix at a shared physical line start. Its columns stay
@@ -173,7 +166,8 @@ export class DocumentImpl implements Document {
       if (retainedStart < index && shifted) {
         shiftPositions(children, retainedStart, index, suffixOffsetDelta, lineDelta);
       }
-      children[index] = buildTreeBlock(records[index], regionsByBlock[index], context);
+      context.cursor?.reset(regionsByBlock[index]);
+      children[index] = buildBlockNode(records.tokenStart(index), context);
       retainedStart = index + 1;
     }
     if (retainedStart < children.length && shifted) {

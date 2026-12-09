@@ -236,7 +236,7 @@ function scanSpreadItem(
 ): boolean {
   let itemSpread = false;
   let previousEnd = -1;
-  context.scanBlockLines(source, itemLines, tokens, 0, (lineStart, lineEnd) => {
+  context.scanBlockLines(source, itemLines, tokens, (lineStart, lineEnd) => {
     // A previous child can consume the blank that separates its successor.
     itemSpread ||= previousEnd >= 0 && (
       lineStart > previousEnd || isBlankLine(source, itemLines, previousEnd - 1)

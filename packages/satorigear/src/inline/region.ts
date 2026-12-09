@@ -138,10 +138,12 @@ export class InlineRegionState {
 
     const tokenChange = change?.tokenChange;
     const suffixTokenDelta = tokenChange ? tokenChange.newEnd - tokenChange.oldEnd : 0;
-    const displacedRegions: InlineRegion[] = [];
+    let displacedRegions: InlineRegion[] | undefined;
     for (let index = oldRecordStart; index < oldRecordEnd; index++) {
       for (const region of regionsByBlock[index]) {
-        displacedRegions.push(region);
+        displacedRegions?.push(region) ?? (
+          displacedRegions = [region]
+        );
       }
     }
 
@@ -152,7 +154,7 @@ export class InlineRegionState {
     // 2. Rebuild region lists for blocks overlapping token replacement; token-equivalent
     // prefix blocks already retain valid regions, while displaced regions reuse by opening token.
     for (let blockIndex = oldRecordStart; blockIndex < newRecordEnd; blockIndex++) {
-      const tokenStart = structure.records[blockIndex].tokenStart;
+      const tokenStart = structure.records.tokenStart(blockIndex);
       const blockLength = tokens.nodeLength(tokenStart);
       if (blockLength === 1) {
         regionsByBlock[blockIndex] = emptyArray;
@@ -166,7 +168,7 @@ export class InlineRegionState {
           continue;
         }
         let candidate: InlineRegion | undefined;
-        if (tokenChange) {
+        if (tokenChange && displacedRegions) {
           const previousTokenStart = token < tokenChange.oldStart
             ? token
             : token >= tokenChange.newEnd

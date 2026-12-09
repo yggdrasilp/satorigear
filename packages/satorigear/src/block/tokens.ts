@@ -1,5 +1,5 @@
 import { BlockKind, BlockRole } from "../constants/block.ts";
-import { emptySet, shiftTail } from "../primitives.ts";
+import { emptySet, growInt32Array, shiftTail } from "../primitives.ts";
 import type { DirectNode } from "./profile.ts";
 
 const enum BlockTokenField {
@@ -36,7 +36,7 @@ export interface DefinitionLookup {
 export class BlockTokenStream implements DefinitionLookup {
   #definitionCounts: Map<string, number> | undefined;
   #fieldLength = 0;
-  #fields = new Int32Array();
+  #fields: Int32Array = new Int32Array();
   #metadata?: (BlockTokenMeta | undefined)[];
   #opens: number[] = [];
 
@@ -68,11 +68,11 @@ export class BlockTokenStream implements DefinitionLookup {
   /** Appends a token and derives its structural role from its kind. */
   push(kind: BlockKind, start: number, end: number, meta?: BlockTokenMeta): void {
     const field = this.#fieldLength;
-    this.#ensureCapacity(field + BlockTokenField.Stride);
-    this.#fields[field | BlockTokenField.Kind] = kind;
-    this.#fields[field | BlockTokenField.Start] = start;
-    this.#fields[field | BlockTokenField.End] = end;
-    this.#fields[field | BlockTokenField.Length] = 1;
+    const fields = this.#reserve(field + BlockTokenField.Stride);
+    fields[field | BlockTokenField.Kind] = kind;
+    fields[field | BlockTokenField.Start] = start;
+    fields[field | BlockTokenField.End] = end;
+    fields[field | BlockTokenField.Length] = 1;
     this.#fieldLength += BlockTokenField.Stride;
     if (kind >= BlockRole.Open && kind < BlockRole.Leaf) {
       this.#indexToken(field, kind);
@@ -109,16 +109,16 @@ export class BlockTokenStream implements DefinitionLookup {
   ): void {
     const field = index * BlockTokenField.Stride;
     const content = this.#fieldLength;
-    this.#ensureCapacity(content + BlockTokenField.Stride);
-    this.#fields[field | BlockTokenField.Kind] = kind;
-    this.#fields[field | BlockTokenField.Start] = start;
-    this.#fields[field | BlockTokenField.End] = end;
-    this.#fields[field | BlockTokenField.Length] = this.length - index + 1;
-    this.#fields[content | BlockTokenField.Kind] = contentStart < contentEnd ? BlockKind.InlineChunk : BlockKind.None;
-    this.#fields[content | BlockTokenField.Start] = contentStart;
-    this.#fields[content | BlockTokenField.End] = contentEnd;
-    this.#fields[content | BlockTokenField.Length] = 1;
-    this.#fieldLength = content + BlockTokenField.Stride;
+    const fields = this.#reserve(content + BlockTokenField.Stride);
+    fields[field | BlockTokenField.Kind] = kind;
+    fields[field | BlockTokenField.Start] = start;
+    fields[field | BlockTokenField.End] = end;
+    fields[field | BlockTokenField.Length] = this.length - index + 1;
+    fields[content | BlockTokenField.Kind] = contentStart < contentEnd ? BlockKind.InlineChunk : BlockKind.None;
+    fields[content | BlockTokenField.Start] = contentStart;
+    fields[content | BlockTokenField.End] = contentEnd;
+    fields[content | BlockTokenField.Length] = 1;
+    this.#fieldLength += BlockTokenField.Stride;
   }
 
   /** Indexes an open or closing structural token. */
@@ -216,11 +216,11 @@ export class BlockTokenStream implements DefinitionLookup {
     const indexDelta = replacementLength - replacedLength;
     const newSuffixStart = start + replacementLength;
     const fieldLength = this.#fieldLength + indexDelta * BlockTokenField.Stride;
-    this.#ensureCapacity(fieldLength);
+    const fields = this.#reserve(fieldLength);
     if (indexDelta !== 0 && end < previousLength) {
-      this.#fields.copyWithin(newSuffixStart * BlockTokenField.Stride, end * BlockTokenField.Stride, this.#fieldLength);
+      fields.copyWithin(newSuffixStart * BlockTokenField.Stride, end * BlockTokenField.Stride, this.#fieldLength);
     }
-    this.#fields.set(
+    fields.set(
       replacement.#fields.subarray(preservedPrefix * BlockTokenField.Stride, replacement.#fieldLength),
       writeStart * BlockTokenField.Stride,
     );
@@ -255,25 +255,20 @@ export class BlockTokenStream implements DefinitionLookup {
     // All coordinates stay absolute, so the retained suffix moves once with this edit.
     if (sourceDelta !== 0 && newSuffixStart < this.length) {
       const suffixFieldStart = newSuffixStart * BlockTokenField.Stride;
-      for (let field = suffixFieldStart; field < this.#fieldLength; field += BlockTokenField.Stride) {
-        this.#fields[field | BlockTokenField.Start] += sourceDelta;
-        this.#fields[field | BlockTokenField.End] += sourceDelta;
+      for (let field = suffixFieldStart; field < fieldLength; field += BlockTokenField.Stride) {
+        fields[field | BlockTokenField.Start] += sourceDelta;
+        fields[field | BlockTokenField.End] += sourceDelta;
       }
     }
     return change;
   }
 
-  #ensureCapacity(length: number): void {
-    if (length <= this.#fields.length) {
-      return;
+  #reserve(length: number): Int32Array {
+    if (length > this.#fields.length) {
+      const initial = BlockTokenCapacity.Initial * BlockTokenField.Stride;
+      this.#fields = growInt32Array(this.#fields, this.#fieldLength, length, initial);
     }
-    let capacity = Math.max(BlockTokenCapacity.Initial * BlockTokenField.Stride, this.#fields.length * 2);
-    while (capacity < length) {
-      capacity *= 2;
-    }
-    const fields = new Int32Array(capacity);
-    fields.set(this.#fields.subarray(0, this.#fieldLength));
-    this.#fields = fields;
+    return this.#fields;
   }
 
   #ensureMetadata(length: number): (BlockTokenMeta | undefined)[] {

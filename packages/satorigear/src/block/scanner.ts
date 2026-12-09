@@ -2,7 +2,7 @@ import type { Root, TopLevelContent } from "mdast";
 import { BlockKind } from "../constants/block.ts";
 import { Character } from "../constants/character.ts";
 import { buildBlockNode, createBuildContext } from "../fragment/block.ts";
-import { shiftTail } from "../primitives.ts";
+import { growInt32Array } from "../primitives.ts";
 import { BlockLines, lineIndentOffset, tabWidthAt } from "./lines.ts";
 import { type BlockTokenChange, BlockTokenStream } from "./tokens.ts";
 import type { InlineProfile } from "../inline/profile.ts";
@@ -24,23 +24,31 @@ export interface SourceChange {
   offsetDelta: number;
 }
 
-export interface BlockRecord {
-  start: number;
-  // Each block carries forward the furthest offset it or any earlier block may depend on,
-  // so these ends never decrease and binary search can find the first block an edit may affect.
-  dependencyEnd: number;
-  tokenStart: number;
-}
+// Node builders and inline resolvers use scan results without starting another block scan.
+export type BlockStructure = Pick<BlockScanner, "builds" | "records" | "tokens">;
+// Block rules scan nested containers without starting a document scan.
+export type BlockScanContext = Pick<
+  BlockScanner,
+  "endsWithParagraphLeaf" | "retainLookahead" | "scanBlockLines" | "startsInterruptingBlock"
+>;
 
 type RootSequence = (TopLevelContent | number)[];
 
-export class BlockScanContext {
+export class BlockScanner {
+  // Document edits borrow and return a shared replacement buffer.
+  static #replacement?: Pick<BlockScanner, "records" | "tokens">;
+
+  #lines = new BlockLines();
   #lookaheadEnd = 0;
   #profile: BlockProfile;
-  startsInterruptingBlock: BlockProfile["interrupt"];
+  readonly records = new BlockRecords();
+  readonly tokens = new BlockTokenStream();
+  readonly builds: BlockProfile["builds"];
+  readonly startsInterruptingBlock: BlockProfile["interrupt"];
 
   constructor(profile: BlockProfile) {
     this.#profile = profile;
+    this.builds = profile.builds;
     this.startsInterruptingBlock = profile.interrupt;
   }
 
@@ -70,132 +78,14 @@ export class BlockScanContext {
     this.#lookaheadEnd = Math.max(this.#lookaheadEnd, end);
   }
 
-  /** Scans direct blocks in a line view and visits their line and token ranges. */
+  /** Scans direct blocks in a nested line view and optionally visits each block's line range. */
   scanBlockLines(
     source: string,
     lines: BlockLines,
     tokens: BlockTokenStream,
-    index = 0,
-    visit?: (lineStart: number, lineEnd: number, tokenStart: number) => void,
-    stopsBefore?: (start: number) => boolean,
-    sequence?: RootSequence,
+    visit?: (lineStart: number, lineEnd: number) => void,
   ): void {
-    const { starts, fallback } = this.#profile;
-    const physicallyContiguous = lines.physicallyContiguous();
-    while (index < lines.length) {
-      let start = lines.start(index);
-      let lineEnd = lines.end(index);
-      while (start === lineEnd) {
-        if (++index === lines.length) {
-          return;
-        }
-        start = lines.start(index);
-        lineEnd = lines.end(index);
-      }
-      // Scan leading whitespace once to distinguish blank lines from block indent.
-      let contentOffset = start;
-      let columns = physicallyContiguous ? 0 : lines.prefixColumns(index);
-      let code = Character.VirtualBlockIndent;
-      while (contentOffset < lineEnd) {
-        code = source.charCodeAt(contentOffset);
-        if (code !== Character.Space && code !== Character.CharacterTabulation) {
-          break;
-        }
-        columns += code === Character.Space ? 1 : tabWidthAt(source, contentOffset);
-        contentOffset++;
-      }
-      if (contentOffset === lineEnd) {
-        index++;
-        continue;
-      }
-      if (stopsBefore?.(start)) {
-        return;
-      }
-      if (columns > 3) {
-        contentOffset = -1;
-        code = Character.VirtualBlockIndent;
-      }
-      const lineStart = index;
-      const tokenStart = tokens.length;
-      const result = (
-        starts[code + 1]?.(source, lines, tokens, index, contentOffset, this) ??
-        fallback?.(source, lines, tokens, index, contentOffset, this)
-      );
-      if (result === void 0) {
-        throw new Error("No block fallback");
-      }
-      if (typeof result === "number") {
-        index = result;
-        sequence?.push(lineStart);
-      }
-      else {
-        index = result.nextLine;
-        if (sequence) {
-          const last = index - 1;
-          const afterEnding = result.end > lines.end(last) && result.end === lines.next(last);
-          result.node.position = {
-            start: {
-              line: lineStart + 1,
-              column: result.start - start + 1,
-              offset: result.start,
-            },
-            end: {
-              line: last + (afterEnding ? 2 : 1),
-              column: afterEnding ? 1 : result.end - lines.start(last) + 1,
-              offset: result.end,
-            },
-          };
-          if (result.definitionKey !== void 0) {
-            tokens.addDefinition(result.definitionKey);
-          }
-          sequence.push(result.node);
-        }
-        else {
-          tokens.push(BlockKind.DirectNode, result.start, result.end, result);
-        }
-      }
-      visit?.(lineStart, index, tokenStart);
-    }
-  }
-
-  scanRecords(
-    source: string,
-    lines: BlockLines,
-    tokens: BlockTokenStream,
-    firstLine = 0,
-    tokenOffset = 0,
-    stopsBefore?: (start: number) => boolean,
-  ): BlockRecord[] {
-    const records: BlockRecord[] = [];
-    this.#lookaheadEnd = 0;
-    this.scanBlockLines(source, lines, tokens, firstLine, (lineStart, lineEnd, tokenStart) => {
-      const end = lines.next(lineEnd - 1);
-      records.push({
-        start: lines.start(lineStart),
-        dependencyEnd: Math.max(end, this.#lookaheadEnd),
-        tokenStart: tokenOffset + tokenStart,
-      });
-    }, stopsBefore);
-    return records;
-  }
-}
-
-// Node builders and inline resolvers use scan results without starting another block scan.
-export type BlockStructure = Pick<BlockScanner, "builds" | "records" | "tokens">;
-
-export class BlockScanner {
-  // Document edits borrow and return a shared token buffer.
-  static #replacement?: BlockTokenStream;
-
-  #context: BlockScanContext;
-  #lines = new BlockLines();
-  #records: BlockRecord[] = [];
-  readonly tokens = new BlockTokenStream();
-  readonly builds: BlockProfile["builds"];
-
-  constructor(profile: BlockProfile) {
-    this.#context = new BlockScanContext(profile);
-    this.builds = profile.builds;
+    this.#scan(source, lines, tokens, visit);
   }
 
   parse(source: string, profile: InlineProfile): Root {
@@ -203,7 +93,7 @@ export class BlockScanner {
     lines.scan(source);
     try {
       const children: RootSequence = [];
-      this.#context.scanBlockLines(source, lines, this.tokens, 0, void 0, void 0, children);
+      this.#scan(source, lines, this.tokens, children);
       const locator = lines.locator();
       const context = createBuildContext(source, this, profile, locator);
 
@@ -238,12 +128,10 @@ export class BlockScanner {
 
   scan(source: string): void {
     this.#lines.scan(source);
+    this.#lookaheadEnd = 0;
+    this.records.length = 0;
     this.tokens.reset();
-    this.#records = this.#context.scanRecords(source, this.#lines, this.tokens);
-  }
-
-  get records(): readonly BlockRecord[] {
-    return this.#records;
+    this.#scan(source, this.#lines, this.tokens, this.records);
   }
 
   locator(startLine?: number): SourceLocator {
@@ -252,29 +140,35 @@ export class BlockScanner {
 
   edit(change: SourceChange): BlockScanChange {
     const { changedSpan, nextSource, offsetDelta } = change;
-    const context = this.#context;
     const lines = this.#lines;
     // Map the new damage end back to the old source with the total edit delta.
     const oldChangedEnd = changedSpan.end - offsetDelta;
 
     // 1. Locate a conservative block restart and update the physical lines around the edit.
-    const records = this.#records;
+    const records = this.records;
+    const recordCount = records.length;
     const editedLine = lines.edit(nextSource, changedSpan.start, oldChangedEnd, offsetDelta);
     // A block ending at this row may have stopped after inspecting its contents.
-    const stableBlockCount = findAffectedRecord(records, lines.start(editedLine));
-    const restart = records[stableBlockCount];
+    const stableBlockCount = records.findAffected(lines.start(editedLine));
+    const hasRestart = stableBlockCount < recordCount;
     // An edit between dependency ranges can start scanning in the blank gap itself.
-    const scanLineStart = restart && restart.start <= changedSpan.start
-      ? lines.indexAtOrAfter(restart.start)
+    const scanLineStart = hasRestart && records.start(stableBlockCount) <= changedSpan.start
+      ? lines.indexAtOrAfter(records.start(stableBlockCount))
       : editedLine;
-    const oldTokenStart = restart?.tokenStart ?? this.tokens.length;
+    const oldTokenStart = records.tokenStart(stableBlockCount);
 
     // 2. Rescan from that boundary until the unchanged suffix starts at a shared root block boundary.
-    const replacement = BlockScanner.#replacement ?? new BlockTokenStream();
+    const replacement = BlockScanner.#replacement ?? {
+      tokens: new BlockTokenStream(),
+      records: new BlockRecords(),
+    };
     BlockScanner.#replacement = void 0;
-    let oldRecordEnd = records.length;
+    const lookaheadEnd = stableBlockCount > 0 ? records.dependencyEnd(stableBlockCount - 1) : 0;
+    let oldRecordEnd = recordCount;
     let candidate = stableBlockCount;
-    const rescannedRecords = context.scanRecords(nextSource, lines, replacement, scanLineStart, oldTokenStart, (start) => {
+    replacement.records.length = 0;
+    this.#lookaheadEnd = lookaheadEnd;
+    this.#scan(nextSource, lines, replacement.tokens, replacement.records, scanLineStart, oldTokenStart, (start) => {
       if (start < changedSpan.end) {
         return false;
       }
@@ -283,10 +177,10 @@ export class BlockScanner {
       if (offsetDelta && (start === 0 || oldStart === 0) && this.builds[BlockKind.Frontmatter]) {
         return false;
       }
-      while (candidate < records.length && records[candidate].start < oldStart) {
+      while (candidate < recordCount && records.start(candidate) < oldStart) {
         candidate++;
       }
-      if (records[candidate]?.start !== oldStart) {
+      if (candidate >= recordCount || records.start(candidate) !== oldStart) {
         return false;
       }
       oldRecordEnd = candidate;
@@ -294,42 +188,23 @@ export class BlockScanner {
     });
 
     // 3. Replace the rescanned token window, then map the narrowed token damage to record ranges.
-    const oldTokenLength = this.tokens.length;
-    const oldTokenEnd = records[oldRecordEnd]?.tokenStart ?? oldTokenLength;
     const tokenChange = this.tokens.replace(
       oldTokenStart,
-      oldTokenEnd,
-      replacement,
+      records.tokenStart(oldRecordEnd),
+      replacement.tokens,
       changedSpan.start,
       oldChangedEnd,
       offsetDelta,
     );
-    replacement.reset();
-    BlockScanner.#replacement = replacement;
     const tokenDelta = tokenChange.newEnd - tokenChange.oldEnd;
-    // Record ranges are contiguous, and their starts remain in old coordinates until suffix shifting below.
+    // Record boundaries remain in old coordinates until suffix shifting below.
     let oldRecordStart = stableBlockCount;
-    while (
-      oldRecordStart < records.length &&
-      (records[oldRecordStart + 1]?.tokenStart ?? oldTokenLength) <= tokenChange.oldStart
-    ) {
+    while (oldRecordStart < recordCount && records.tokenStart(oldRecordStart + 1) <= tokenChange.oldStart) {
       oldRecordStart++;
     }
-    const newRecordEnd = stableBlockCount + rescannedRecords.length;
-    shiftTail(records, oldRecordEnd, newRecordEnd);
-    for (let index = 0; index < rescannedRecords.length; index++) {
-      records[stableBlockCount + index] = rescannedRecords[index];
-    }
-    if (offsetDelta !== 0 || tokenDelta !== 0) {
-      for (let index = newRecordEnd; index < records.length; index++) {
-        const record = records[index];
-        record.start += offsetDelta;
-        record.dependencyEnd += offsetDelta;
-        record.tokenStart += tokenDelta;
-      }
-    }
-    joinRecordDependencies(records, stableBlockCount, newRecordEnd);
-    joinRecordDependencies(records, newRecordEnd, records.length);
+    const newRecordEnd = records.replace(stableBlockCount, oldRecordEnd, replacement.records, offsetDelta, tokenDelta);
+    replacement.tokens.reset();
+    BlockScanner.#replacement = replacement;
 
     return {
       newRecordEnd,
@@ -340,29 +215,209 @@ export class BlockScanner {
       tokenChange,
     };
   }
-}
 
-function findAffectedRecord(records: readonly BlockRecord[], offset: number): number {
-  let low = 0;
-  let high = records.length;
-  while (low < high) {
-    const middle = (low + high) >>> 1;
-    if (records[middle].dependencyEnd < offset) {
-      low = middle + 1;
+  #scan(
+    source: string,
+    lines: BlockLines,
+    tokens: BlockTokenStream,
+    sink?: BlockRecords | RootSequence | ((lineStart: number, lineEnd: number) => void),
+    index = 0,
+    tokenOffset = 0,
+    stopsBefore?: (start: number) => boolean,
+  ): void {
+    const { starts, fallback } = this.#profile;
+    const physicallyContiguous = lines.physicallyContiguous();
+    let records: BlockRecords | undefined;
+    let sequence: RootSequence | undefined;
+    let visit: ((lineStart: number, lineEnd: number) => void) | undefined;
+    if (sink !== void 0) {
+      if (typeof sink === "function") {
+        visit = sink;
+      }
+      else if (Array.isArray(sink)) {
+        sequence = sink;
+      }
+      else {
+        records = sink;
+      }
     }
-    else {
-      high = middle;
+    while (index < lines.length) {
+      let start = lines.start(index);
+      let lineEnd = lines.end(index);
+      while (start === lineEnd) {
+        if (++index === lines.length) {
+          return;
+        }
+        start = lines.start(index);
+        lineEnd = lines.end(index);
+      }
+      // Scan leading whitespace once to distinguish blank lines from block indent.
+      let contentOffset = start;
+      let columns = physicallyContiguous ? 0 : lines.prefixColumns(index);
+      let code = Character.VirtualBlockIndent;
+      while (contentOffset < lineEnd) {
+        code = source.charCodeAt(contentOffset);
+        if (code !== Character.Space && code !== Character.CharacterTabulation) {
+          break;
+        }
+        columns += code === Character.Space ? 1 : tabWidthAt(source, contentOffset);
+        contentOffset++;
+      }
+      if (contentOffset === lineEnd) {
+        index++;
+        continue;
+      }
+      if (stopsBefore?.(start)) {
+        return;
+      }
+      if (columns > 3) {
+        contentOffset = -1;
+        code = Character.VirtualBlockIndent;
+      }
+      const lineStart = index;
+      const result = (
+        starts[code + 1]?.(source, lines, tokens, index, contentOffset, this) ??
+        fallback?.(source, lines, tokens, index, contentOffset, this)
+      );
+      if (result === void 0) {
+        throw new Error("No block fallback");
+      }
+      let child: number | TopLevelContent = lineStart;
+      if (typeof result === "number") {
+        index = result;
+      }
+      else {
+        index = result.nextLine;
+        if (sequence) {
+          const last = index - 1;
+          const afterEnding = result.end > lines.end(last) && result.end === lines.next(last);
+          result.node.position = {
+            start: {
+              line: lineStart + 1,
+              column: result.start - start + 1,
+              offset: result.start,
+            },
+            end: {
+              line: last + (afterEnding ? 2 : 1),
+              column: afterEnding ? 1 : result.end - lines.start(last) + 1,
+              offset: result.end,
+            },
+          };
+          if (result.definitionKey !== void 0) {
+            tokens.addDefinition(result.definitionKey);
+          }
+          child = result.node;
+        }
+        else {
+          tokens.push(BlockKind.DirectNode, result.start, result.end, result);
+        }
+      }
+      if (sequence) {
+        sequence.push(child);
+      }
+      else if (records) {
+        records.push(start, Math.max(lines.next(index - 1), this.#lookaheadEnd), tokenOffset + tokens.length);
+      }
+      else if (visit) {
+        visit(lineStart, index);
+      }
     }
   }
-  return low;
 }
 
-// Each range already has monotonic dependency ends. Only its leading records can need raising.
-function joinRecordDependencies(records: BlockRecord[], start: number, end: number): void {
-  if (start > 0) {
-    const dependencyEnd = records[start - 1].dependencyEnd;
-    for (let index = start; index < end && records[index].dependencyEnd < dependencyEnd; index++) {
-      records[index].dependencyEnd = dependencyEnd;
+const enum BlockRecordField {
+  Start,
+  // Each block carries forward the furthest offset it or any earlier block may depend on,
+  // so these ends never decrease and binary search can find the first block an edit may affect.
+  DependencyEnd,
+  TokenEnd,
+  Stride,
+}
+
+class BlockRecords {
+  length = 0;
+  #fields: Int32Array = new Int32Array();
+
+  start(index: number): number {
+    return this.#fields[index * BlockRecordField.Stride];
+  }
+
+  dependencyEnd(index: number): number {
+    return this.#fields[index * BlockRecordField.Stride + BlockRecordField.DependencyEnd];
+  }
+
+  // The boundary after the last record is the end of the token stream.
+  tokenStart(index: number): number {
+    return index === 0 ? 0 : this.#fields[(index - 1) * BlockRecordField.Stride + BlockRecordField.TokenEnd];
+  }
+
+  push(start: number, dependencyEnd: number, tokenEnd: number): void {
+    const field = this.length * BlockRecordField.Stride;
+    const fields = this.#reserve(this.length + 1);
+    fields[field] = start;
+    fields[field + BlockRecordField.DependencyEnd] = dependencyEnd;
+    fields[field + BlockRecordField.TokenEnd] = tokenEnd;
+    this.length++;
+  }
+
+  findAffected(offset: number): number {
+    let low = 0;
+    let high = this.length;
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      if (this.dependencyEnd(middle) < offset) {
+        low = middle + 1;
+      }
+      else {
+        high = middle;
+      }
     }
+    return low;
+  }
+
+  replace(
+    start: number,
+    oldEnd: number,
+    replacement: BlockRecords,
+    offsetDelta: number,
+    tokenDelta: number,
+  ): number {
+    const newEnd = start + replacement.length;
+    const length = this.length + newEnd - oldEnd;
+    const fields = this.#reserve(length);
+    const suffixField = newEnd * BlockRecordField.Stride;
+    if (newEnd !== oldEnd && oldEnd < this.length) {
+      fields.copyWithin(suffixField, oldEnd * BlockRecordField.Stride, this.length * BlockRecordField.Stride);
+    }
+    if (replacement.length > 0) {
+      const inserted = replacement.#fields.subarray(0, replacement.length * BlockRecordField.Stride);
+      fields.set(inserted, start * BlockRecordField.Stride);
+    }
+    this.length = length;
+    if (offsetDelta !== 0 || tokenDelta !== 0) {
+      const limit = length * BlockRecordField.Stride;
+      for (let field = suffixField; field < limit; field += BlockRecordField.Stride) {
+        fields[field] += offsetDelta;
+        fields[field + BlockRecordField.DependencyEnd] += offsetDelta;
+        fields[field + BlockRecordField.TokenEnd] += tokenDelta;
+      }
+    }
+    // New records inherit the retained prefix's lookahead. Carry it into the suffix.
+    if (newEnd > 0) {
+      const end = this.dependencyEnd(newEnd - 1);
+      for (let i = newEnd; i < length && this.dependencyEnd(i) < end; i++) {
+        fields[i * BlockRecordField.Stride + BlockRecordField.DependencyEnd] = end;
+      }
+    }
+    return newEnd;
+  }
+
+  #reserve(count: number): Int32Array {
+    const required = count * BlockRecordField.Stride;
+    if (required > this.#fields.length) {
+      const used = this.length * BlockRecordField.Stride;
+      this.#fields = growInt32Array(this.#fields, used, required, 16 * BlockRecordField.Stride);
+    }
+    return this.#fields;
   }
 }
