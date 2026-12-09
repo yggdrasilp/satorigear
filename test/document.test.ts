@@ -120,6 +120,16 @@ describe("markdown document", () => {
     }
   });
 
+  it("inserts a block between blank lines and keeps both neighboring blocks", () => {
+    const document = parser.createDocument("first\n\n \n\nlast");
+    const [first, last] = document.tree.children;
+    const start = document.source.indexOf(" ") + 1;
+    document.edit([{ start, end: start, text: "middle" }]);
+    expect(document.tree).toEqual(parser.parse(document.source));
+    expect(document.tree.children[0]).toBe(first);
+    expect(document.tree.children[2]).toBe(last);
+  });
+
   it("keeps parsed fence nodes independent and shifts retained positions once", () => {
     for (const marker of ["```", "$$"]) {
       const source = `before\n\n${marker}\n  value\n${marker}\n`;

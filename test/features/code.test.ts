@@ -60,4 +60,13 @@ describe("code", () => {
 
     expect(document.tree).toEqual(parser.parse(document.source));
   });
+
+  it("extends indented code across blank lines when the following paragraph becomes indented", () => {
+    const source = "    first\n\n   last";
+    const document = parser.createDocument(source);
+    const start = source.indexOf("last");
+    document.edit([{ start, end: start, text: " " }]);
+    expect(document.tree.children).toMatchObject([{ type: "code", value: "first\n\nlast" }]);
+    expect(document.tree).toEqual(parser.parse(document.source));
+  });
 });

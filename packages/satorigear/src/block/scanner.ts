@@ -24,8 +24,8 @@ export interface SourceChange {
   offsetDelta: number;
 }
 
-// Each top-level block records its source span and first token index.
-export interface BlockRecord extends SourceSpan {
+export interface BlockRecord {
+  start: number;
   // Each block carries forward the furthest offset it or any earlier block may depend on,
   // so these ends never decrease and binary search can find the first block an edit may affect.
   dependencyEnd: number;
@@ -172,7 +172,6 @@ export class BlockScanContext {
       const end = lines.next(lineEnd - 1);
       records.push({
         start: lines.start(lineStart),
-        end,
         dependencyEnd: Math.max(end, this.#lookaheadEnd),
         tokenStart: tokenOffset + tokenStart,
       });
@@ -260,28 +259,21 @@ export class BlockScanner {
 
     // 1. Locate a conservative block restart and update the physical lines around the edit.
     const records = this.#records;
-    const affectedIndex = findAffectedRecord(records, changedSpan.start);
-    const affectedRecord = records[affectedIndex];
-    const restartIndex = (
-      // Only the leading gap has no preceding record to provide the usual one-record lookbehind.
-      affectedIndex === 0 && affectedRecord?.start > changedSpan.start
-        ? -1
-        : affectedRecord && affectedRecord.end < changedSpan.start
-          ? affectedIndex
-          : Math.max(0, affectedIndex - 1)
-    );
-    const restartRecord = records[restartIndex];
-    const restartOffset = restartRecord?.start ?? 0;
-    lines.edit(nextSource, changedSpan.start, oldChangedEnd, offsetDelta);
-    const scanLineStart = lines.indexAtOrAfter(restartOffset);
-    const stableBlockCount = Math.max(0, restartIndex);
-    const oldTokenStart = restartRecord?.tokenStart ?? 0;
+    const editedLine = lines.edit(nextSource, changedSpan.start, oldChangedEnd, offsetDelta);
+    // A block ending at this row may have stopped after inspecting its contents.
+    const stableBlockCount = findAffectedRecord(records, lines.start(editedLine));
+    const restart = records[stableBlockCount];
+    // An edit between dependency ranges can start scanning in the blank gap itself.
+    const scanLineStart = restart && restart.start <= changedSpan.start
+      ? lines.indexAtOrAfter(restart.start)
+      : editedLine;
+    const oldTokenStart = restart?.tokenStart ?? this.tokens.length;
 
     // 2. Rescan from that boundary until the unchanged suffix starts at a shared root block boundary.
     const replacement = BlockScanner.#replacement ?? new BlockTokenStream();
     BlockScanner.#replacement = void 0;
     let oldRecordEnd = records.length;
-    let candidate = affectedIndex;
+    let candidate = stableBlockCount;
     const rescannedRecords = context.scanRecords(nextSource, lines, replacement, scanLineStart, oldTokenStart, (start) => {
       if (start < changedSpan.end) {
         return false;
@@ -332,7 +324,6 @@ export class BlockScanner {
       for (let index = newRecordEnd; index < records.length; index++) {
         const record = records[index];
         record.start += offsetDelta;
-        record.end += offsetDelta;
         record.dependencyEnd += offsetDelta;
         record.tokenStart += tokenDelta;
       }
@@ -353,7 +344,7 @@ export class BlockScanner {
 
 function findAffectedRecord(records: readonly BlockRecord[], offset: number): number {
   let low = 0;
-  let high = records.length - 1;
+  let high = records.length;
   while (low < high) {
     const middle = (low + high) >>> 1;
     if (records[middle].dependencyEnd < offset) {

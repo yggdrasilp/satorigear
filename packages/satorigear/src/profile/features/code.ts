@@ -70,13 +70,18 @@ export const feature: SyntaxFeature = {
         codes: [
           Character.VirtualBlockIndent,
         ],
-        start(source, lines, tokens, start) {
+        start(source, lines, tokens, start, contentOffset, context) {
           let end = start + 1;
           while (end < lines.length && lineIndentOffset(source, lines, end) < 0) {
             end++;
           }
+          const scannedEnd = end;
           while (end > start + 1 && isBlankLine(source, lines, end - 1)) {
             end--;
+          }
+          if (end < scannedEnd) {
+            // Indenting the row after these blanks can extend the code block.
+            context.retainLookahead(lines.next(scannedEnd - 1));
           }
           const parts: string[] = [];
           for (let index = start; index < end; index++) {

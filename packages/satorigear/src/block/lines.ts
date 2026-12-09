@@ -251,9 +251,7 @@ export class BlockLines implements SourceLocator {
     return (this.#fields[index * BlockLineField.Stride | BlockLineField.State] & BlockLineState.Lazy) !== 0;
   }
 
-  indexAtOrAfter(offset: number): number {
-    let low = 0;
-    let high = this.length;
+  indexAtOrAfter(offset: number, low = 0, high = this.#length): number {
     while (low < high) {
       const middle = (low + high) >>> 1;
       if (this.start(middle) < offset) {
@@ -465,18 +463,21 @@ export class BlockLines implements SourceLocator {
     return result;
   }
 
+  /** Reindexes the edit and returns the first physical row reconsidered. */
   edit(
     nextSource: string,
     damageStart: number,
     oldDamageEnd: number,
     delta: number,
-  ): void {
-    // The first line starting strictly after the old edit end has an unchanged left boundary.
-    const suffix = this.indexAtOrAfter(oldDamageEnd + 1);
+  ): number {
+    const first = this.indexAtOrAfter(damageStart);
+    // Row starts are distinct offsets in the closed interval [damageStart, oldDamageEnd].
+    const limit = Math.min(this.#length, first + (oldDamageEnd - damageStart) + 1);
+    const suffix = this.indexAtOrAfter(oldDamageEnd + 1, first, limit);
     const oldSuffixOffset = suffix < this.length ? this.start(suffix) : nextSource.length - delta;
     const newSuffixOffset = oldSuffixOffset + delta;
     // Include the preceding line at an exact boundary so CR and LF can join across the edit.
-    const prefixEnd = Math.max(0, this.indexAtOrAfter(damageStart) - 1);
+    const prefixEnd = Math.max(0, first - 1);
     const restartOffset = prefixEnd === 0 ? 0 : this.start(prefixEnd);
     // The existing row identifies a newline-free prefix. Include its old ending
     // when the edit starts at a line boundary, so CRLF can still split or join.
@@ -507,6 +508,7 @@ export class BlockLines implements SourceLocator {
     if (delta !== 0) {
       this.#shiftPositions(nextSuffix, delta);
     }
+    return prefixEnd;
   }
 
   #shiftPositions(start: number, delta: number): void {
