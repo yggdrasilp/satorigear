@@ -71,7 +71,7 @@ Benchmarked against Sätteri <sup>0.11.7</sup> and Remark (`mdast-util-from-mark
 
 <!-- benchmark:start environment -->
 
-> Median of 4 isolated mean-time runs at commit [`015e214`](https://github.com/yggdrasilp/satorigear/commit/015e21484e4ee88b2cd4dddb4f7c729d3667a5e1) on Apple M3, node 26.13.1, arm64-darwin.
+> Median of 4 isolated mean-time runs at commit [`969e9a7`](https://github.com/yggdrasilp/satorigear/commit/969e9a74ae25d8f44a9aacfbf8a5228b881ec9ee) on Apple M3, node 26.13.1, arm64-darwin.
 > SatoriGear and Sätteri run in paired AB/BA order; comparisons are normalized to SatoriGear (↑ faster, ↓ slower). Lower time and higher throughput are better.
 
 <!-- benchmark:end -->
@@ -84,17 +84,17 @@ Benchmarked against Sätteri <sup>0.11.7</sup> and Remark (`mdast-util-from-mark
 
 | Engine | Mean time | vs. SatoriGear | Throughput |
 | --- | ---: | ---: | ---: |
-| **SatoriGear** | 337 µs | baseline | 580 MiB/s |
-| Sätteri | 915 µs | ↓ 2.71× | 214 MiB/s |
-| Remark | 60.4 ms | ↓ 179.27× | 3.24 MiB/s |
+| **SatoriGear** | 331 µs | baseline | 591 MiB/s |
+| Sätteri | 952 µs | ↓ 2.88× | 205 MiB/s |
+| Remark | 55.1 ms | ↓ 166.59× | 3.55 MiB/s |
 
 #### CommonMark 0.31.2 examples, 14919 bytes, 652 documents
 
 | Engine | Mean time | vs. SatoriGear | Throughput |
 | --- | ---: | ---: | ---: |
-| **SatoriGear** | 317 µs | baseline | 44.8 MiB/s |
-| Sätteri | 1.43 ms | ↓ 4.50× | 9.97 MiB/s |
-| Remark | 25.2 ms | ↓ 79.31× | 0.57 MiB/s |
+| **SatoriGear** | 308 µs | baseline | 46.2 MiB/s |
+| Sätteri | 1.45 ms | ↓ 4.72× | 9.80 MiB/s |
+| Remark | 18.6 ms | ↓ 60.36× | 0.77 MiB/s |
 
 ### Built-in features
 
@@ -102,14 +102,14 @@ Benchmarked against Sätteri <sup>0.11.7</sup> and Remark (`mdast-util-from-mark
 
 | Engine | Mean time | vs. SatoriGear | Throughput |
 | --- | ---: | ---: | ---: |
-| **SatoriGear** | 7.54 ms | baseline | 115 MiB/s |
-| Sätteri | 12.3 ms | ↓ 1.63× | 70.6 MiB/s |
+| **SatoriGear** | 7.06 ms | baseline | 123 MiB/s |
+| Sätteri | 11.5 ms | ↓ 1.63× | 75.4 MiB/s |
 
 #### Public APIs README, 232580 bytes, 1 document
 
 | Engine | Mean time | vs. SatoriGear | Throughput |
 | --- | ---: | ---: | ---: |
-| **SatoriGear** | 1.43 ms | baseline | 155 MiB/s |
-| Sätteri | 2.65 ms | ↓ 1.85× | 83.7 MiB/s |
+| **SatoriGear** | 1.14 ms | baseline | 195 MiB/s |
+| Sätteri | 2.56 ms | ↓ 2.25× | 86.7 MiB/s |
 
 <!-- benchmark:end -->
