@@ -89,7 +89,7 @@ describe("footnote", () => {
 
   it("follows the footnote precedence of links and images", () => {
     const source = [
-      "![^a] [inside [^a]](url) ![^a](image)",
+      "![^a] [inside [^a]](url) ![^a](image) [^a](url \"title\")",
       "",
       "[^a]: note",
       "",
@@ -108,6 +108,8 @@ describe("footnote", () => {
         },
         { type: "text", value: " " },
         { type: "image", alt: "^a", url: "image" },
+        { type: "text", value: " " },
+        { type: "link", url: "url", title: "title", children: [{ type: "text", value: "^a" }] },
       ],
     });
   });
@@ -225,7 +227,7 @@ describe("footnote", () => {
     expect(document.tree.children[0]).toMatchObject({
       children: [
         { type: "text", value: "[^x] and " },
-        { type: "linkReference", identifier: "footnote\0x" },
+        { type: "linkReference", identifier: "footnote\uFFFDx" },
       ],
     });
 
@@ -233,7 +235,7 @@ describe("footnote", () => {
     expect(document.tree.children[0]).toMatchObject({
       children: [
         { type: "footnoteReference", identifier: "x" },
-        { type: "text", value: " and [link][footnote\0x]" },
+        { type: "text", value: " and [link][footnote\uFFFDx]" },
       ],
     });
     expect(document.tree).toEqual(parser.parse(document.source));
