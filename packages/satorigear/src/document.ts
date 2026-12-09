@@ -15,6 +15,7 @@ export interface EditResult {
 }
 
 export interface Document {
+  /** Normalized document source with literal NUL (U+0000) replaced by U+FFFD. */
   readonly source: string;
   /** The document-owned tree. Edits mutate this value; callers must not morph it. */
   readonly tree: Root;
@@ -34,7 +35,8 @@ function applyEdits(source: string, edits: readonly TextEdit[]): SourceChange {
     if (edit.start < cursor) {
       throw new RangeError("Markdown edits must be sorted and must not overlap");
     }
-    parts.push(source.slice(cursor, edit.start), edit.text);
+    const text = edit.text.replaceAll("\0", "\uFFFD");
+    parts.push(source.slice(cursor, edit.start), text);
     delta += edit.text.length - (edit.end - edit.start);
     cursor = edit.end;
   }
@@ -77,11 +79,10 @@ export class DocumentImpl implements Document {
 
   constructor(source: string, profile: SyntaxProfile) {
     this.#profile = profile;
-    this.#source = source;
     this.#blockScanner = new BlockScanner(profile.block);
-    this.#blockScanner.scan(source);
+    this.#source = this.#blockScanner.scan(source);
     this.#regionState = new InlineRegionState(profile.inline, this.#blockScanner);
-    this.#updateTree(this.#regionState.update(source));
+    this.#updateTree(this.#regionState.update(this.#source));
   }
 
   get source(): string {
@@ -96,7 +97,7 @@ export class DocumentImpl implements Document {
     if (edits.length === 0) {
       return { changedSpan: { start: 0, end: 0 } };
     }
-    const change = applyEdits(this.source, edits);
+    const change = applyEdits(this.#source, edits);
 
     const blockChange = this.#blockScanner.edit(change);
     const invalidatedBlocks = this.#regionState.update(change.nextSource, blockChange);

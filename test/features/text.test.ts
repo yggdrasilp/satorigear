@@ -4,6 +4,11 @@ import { createParser } from "../../packages/satorigear/src/index.ts";
 const parser = createParser();
 
 describe("text", () => {
+  it("replaces literal NUL before recognizing Markdown syntax", () => {
+    const input = "\0一 <https://a/x\0y> `a\0b`\r\n\r\n[link][a\0b]\r\n\r\n[a\uFFFDb]: /target\r\n\r\n```\0\nx\0y\n```";
+    expect(parser.parse(input)).toEqual(parser.parse(input.replaceAll("\0", "\uFFFD")));
+  });
+
   it("replaces control character references", () => {
     expect(parser.parse("&#128;").children[0]).toMatchObject({
       children: [{ type: "text", value: "\uFFFD" }],

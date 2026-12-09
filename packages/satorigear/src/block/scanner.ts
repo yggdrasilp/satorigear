@@ -90,7 +90,7 @@ export class BlockScanner {
 
   parse(source: string, profile: InlineProfile): Root {
     const lines = this.#lines;
-    lines.scan(source);
+    source = lines.scan(source);
     try {
       const children: RootSequence = [];
       this.#scan(source, lines, this.tokens, children);
@@ -126,12 +126,13 @@ export class BlockScanner {
     }
   }
 
-  scan(source: string): void {
-    this.#lines.scan(source);
-    this.#lookaheadEnd = 0;
+  scan(source: string): string {
+    source = this.#lines.scan(source);
     this.records.length = 0;
     this.tokens.reset();
+    this.#lookaheadEnd = 0;
     this.#scan(source, this.#lines, this.tokens, this.records);
+    return source;
   }
 
   locator(startLine?: number): SourceLocator {

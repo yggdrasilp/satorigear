@@ -53,7 +53,7 @@ function growLineFields(fields: Int32Array, fieldLength: number): Int32Array {
 }
 
 class Latin1 {
-  static scan(source: string, fields: Int32Array): ScanningResult {
+  static scan(source: string, fields: Int32Array): ScanningResult & { source: string } {
     const limit = source.length;
     const wordLimit = ScratchView.prepare(limit);
     const bytes = ScratchView.bytes;
@@ -63,6 +63,7 @@ class Latin1 {
     let start = 0;
     let cursor = 0;
     let crnext = -1;
+    let seenNull = false;
     while (cursor < wordLimit) {
       // Worst case: <= 1 row per real byte; padding emits nothing.
       // Reserving per segment keeps the inner loop free of growth checks.
@@ -106,6 +107,9 @@ class Latin1 {
             let next = at + 1;
             if (code !== Character.LineFeed) {
               if (code !== Character.CarriageReturn) {
+                if (code === Character.Null) {
+                  seenNull = true;
+                }
                 continue;
               }
               crnext = next;
@@ -144,7 +148,15 @@ class Latin1 {
       field += BlockLineField.Stride;
     }
 
+    // The line-ending mask (< 0x10) already visits NUL, and replacing it with U+FFFD preserves
+    // all line offsets, so rewrite the source and scratch bytes only when NUL is actually seen.
+    if (seenNull) {
+      source = source.replaceAll("\0", "\uFFFD");
+      ScratchView.bytes.write(source, 0, limit, "latin1");
+    }
+
     return {
+      source,
       fields,
       length: field / BlockLineField.Stride,
       normalized: crnext < 0,
@@ -216,15 +228,25 @@ export class BlockLines implements SourceLocator {
   }
 
   /** Rebuilds the physical line index while retaining its backing store. */
-  scan(source: string): void {
+  scan(source: string): string {
     this.#sourceLength = source.length;
     const fields = growLineFields(this.#fields, getLineCapacity(source.length) * BlockLineField.Stride);
-    const result = ScratchView.supports
-      ? Latin1.scan(source, fields)
-      : Index0.scan(source, fields, 0);
+    let result: ScanningResult;
+    if (ScratchView.supports) {
+      const scanned = Latin1.scan(source, fields);
+      source = scanned.source;
+      result = scanned;
+    }
+    else {
+      // Index0 jumps between line endings with `.indexOf()` and never inspects intermediate
+      // characters, so normalize literal NUL upfront instead of piggybacking on the line scan.
+      source = source.replaceAll("\0", "\uFFFD");
+      result = Index0.scan(source, fields, 0);
+    }
     this.#fields = result.fields;
     this.#length = result.length;
     this.#normalized = result.normalized;
+    return source;
   }
 
   get length(): number {

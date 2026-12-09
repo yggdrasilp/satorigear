@@ -40,6 +40,17 @@ describe("markdown document", () => {
     expect(document.tree).toEqual(parser.parse(document.source));
   });
 
+  it("replaces literal NUL in the document source across edits", () => {
+    const document = parser.createDocument("a\0b\r\n\r\nc");
+    expect(document.source).toBe("a\uFFFDb\r\n\r\nc");
+    expect(document.tree).toEqual(parser.parse(document.source));
+
+    const update = document.edit([{ start: 1, end: 2, text: "" }, { start: 8, end: 8, text: "\0x\0" }]);
+    expect(update.changedSpan).toEqual({ start: 1, end: 10 });
+    expect(document.source).toBe("ab\r\n\r\nc\uFFFDx\uFFFD");
+    expect(document.tree).toEqual(parser.parse(document.source));
+  });
+
   it("accepts an empty edit batch as a no-op", () => {
     const document = parser.createDocument("text\n");
     expect(document.edit([])).toEqual({ changedSpan: { start: 0, end: 0 } });

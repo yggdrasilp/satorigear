@@ -1,5 +1,6 @@
 export const enum Character {
   VirtualBlockIndent = -1,
+  Null,
   CharacterTabulation = 9,
   LineFeed,
   LineTabulation,
