@@ -25,5 +25,8 @@
   },
   "dependencies": {
     "@types/mdast": "catalog:"
+  },
+  "devDependencies": {
+    "oxc-walker": "catalog:"
   }
 }
