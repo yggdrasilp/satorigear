@@ -142,7 +142,7 @@ export class DocumentImpl implements Document {
     // 1. Compute rebuild bounds and seed the locator at the earliest touched block.
     // A rescanned prefix keeps its tree only when its source and lookahead end before the edit.
     const rebuildStart = change
-      ? Math.min(change.oldRecordStart, records.findAffected(damageStart))
+      ? Math.min(change.oldRecordStart, records.findAffected(damageStart + 1))
       : 0;
     const firstChild = Math.min(rebuildStart, invalidatedBlocks[0] ?? rebuildStart);
     const startLine = children[firstChild - 1]?.position?.end.line ?? 1;
