@@ -13,8 +13,8 @@ import {
 import { emptyArray } from "../primitives.ts";
 import { attributesEnd } from "./features/attributes/shared.ts";
 import { resolveAutolinkLiterals } from "./features/autolink.ts";
-import { matchesFootnote } from "./features/footnote.ts";
-import { referenceIdentifier } from "./utils.ts";
+import { footnoteDefinitionHead, footnoteLabelEnd } from "./features/footnote.ts";
+import { normalizeIdentifier, referenceIdentifier } from "./utils.ts";
 import type { DefinitionLookup } from "../block/tokens.ts";
 
 export interface InlineResolverOptions {
@@ -50,21 +50,37 @@ function matchFootnote(
   tokens: number[],
   definitions: DefinitionLookup,
   open: number,
-  close: number,
+  end: number,
 ): number {
-  if (hasDirectTail(tokens, close)) {
+  if (!definitions.hasDefinitions()) {
     return -1;
   }
-  const closeEnd = inlineTokenEnd(tokens, close);
-  if (!matchesFootnote(source, inlineTokenEnd(tokens, open) - 1, closeEnd, definitions)) {
+  const openStart = inlineTokenEnd(tokens, open) - 1;
+  const footnoteEnd = footnoteLabelEnd(source, openStart, source.length);
+  if (footnoteEnd === void 0) {
+    return -1;
+  }
+  const closeOffset = footnoteEnd - 1;
+  let close = open + 1;
+  while (close < end && inlineTokenStart(tokens, close) < closeOffset) {
+    close++;
+  }
+  if (
+    close === end ||
+    inlineTokenStart(tokens, close) !== closeOffset ||
+    hasDirectTail(tokens, close) ||
+    !definitions.hasDefinition(
+      footnoteDefinitionHead + normalizeIdentifier(source.slice(openStart + 2, footnoteEnd - 1)),
+    )
+  ) {
     return -1;
   }
   const field = open * InlineTokenField.Stride;
   if (tokens[field | InlineTokenField.Kind] === InlineKind.ImageOpen) {
     tokens[field | InlineTokenField.Start]++;
   }
-  setBoundary(tokens, open, InlineKind.FootnoteReference, closeEnd);
-  return closeEnd;
+  setBoundary(tokens, open, InlineKind.FootnoteReference, footnoteEnd);
+  return footnoteEnd;
 }
 
 function opensComponentLabel(tokens: InlineTokenStream, open: number): boolean {
@@ -224,11 +240,7 @@ function resolvePairs(
     }
 
     if (kind === InlineKind.BracketOpen || kind === InlineKind.ImageOpen) {
-      const footnote = (
-        options.footnote &&
-        source.charCodeAt(tokens[field | InlineTokenField.End]) === Character.CircumflexAccent
-      );
-      if (options.component || footnote) {
+      if (options.component) {
         mates ??= pairBrackets(tokens, index, end);
       }
       const close = mates?.[index];
@@ -237,8 +249,11 @@ function resolvePairs(
       if (component && hasDirectTail(tokens, close)) {
         resourceLabelEnd = Math.max(resourceLabelEnd, close);
       }
-      if (footnote && close !== void 0) {
-        const footnoteEnd = matchFootnote(source, tokens, definitions, index, close);
+      if (
+        options.footnote &&
+        source.charCodeAt(tokens[field | InlineTokenField.End]) === Character.CircumflexAccent
+      ) {
+        const footnoteEnd = matchFootnote(source, tokens, definitions, index, end);
         if (footnoteEnd >= 0) {
           consumedEnd = footnoteEnd;
           continue;

@@ -7,12 +7,11 @@ import { buildBlockChildren } from "../../fragment/block.ts";
 import { decodeString } from "../../inline/decode.ts";
 import { inlineTokenText } from "../../inline/tokens.ts";
 import { isSpaceTabOrLineEnding, normalizeIdentifier } from "../utils.ts";
-import type { DefinitionLookup } from "../../block/tokens.ts";
 import type { SyntaxFeature } from "../types.ts";
 
-const footnoteDefinitionHead = "FOOTNOTE\0";
+export const footnoteDefinitionHead = "FOOTNOTE\0";
 
-function footnoteLabelEnd(source: string, start: number, limit: number): number | undefined {
+export function footnoteLabelEnd(source: string, start: number, limit: number): number | undefined {
   if (
     source.charCodeAt(start) !== Character.LeftSquareBracket ||
     source.charCodeAt(start + 1) !== Character.CircumflexAccent
@@ -45,21 +44,6 @@ function footnoteLabelEnd(source: string, start: number, limit: number): number 
       return;
     }
   }
-}
-
-export function matchesFootnote(
-  source: string,
-  start: number,
-  end: number,
-  definitions: DefinitionLookup,
-): boolean {
-  return (
-    definitions.hasDefinitions() &&
-    footnoteLabelEnd(source, start, end) === end &&
-    definitions.hasDefinition(
-      footnoteDefinitionHead + normalizeIdentifier(source.slice(start + 2, end - 1)),
-    )
-  );
 }
 
 function definitionMarkerEnd(source: string, start: number, lineEnd: number): number | undefined {
