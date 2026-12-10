@@ -1,6 +1,6 @@
 import type { PhrasingContent, Text } from "mdast";
 import { trimLineWhitespaceEnd } from "../block/lines.ts";
-import { BlockKind, paddedLineFeed } from "../constants/block.ts";
+import { BlockKind } from "../constants/block.ts";
 import { InlineKind, InlineRole } from "../constants/inline.ts";
 import {
   inlineTokenCount,
@@ -332,13 +332,14 @@ export function buildInlineFragment(tokenStart: number, context: BlockBuildConte
   else {
     const blockTokens = context.structure.tokens;
     const nodeLength = blockTokens.nodeLength(tokenStart);
-    if (nodeLength <= 1 || blockTokens.kind(tokenStart + 1) !== BlockKind.InlineChunk) {
+    const chunkKind = nodeLength > 1 ? blockTokens.kind(tokenStart + 1) : BlockKind.None;
+    if (chunkKind !== BlockKind.InlineChunk && chunkKind !== BlockKind.PaddedInlineChunk) {
       return {
         children: [],
       };
     }
 
-    const hasPaddedLineFeed = blockTokens.value(tokenStart) === paddedLineFeed;
+    const hasPaddedLineFeed = chunkKind === BlockKind.PaddedInlineChunk;
     if (nodeLength === 2) {
       const chunkStart = blockTokens.start(tokenStart + 1);
       const chunkEnd = blockTokens.end(tokenStart + 1);

@@ -1,4 +1,4 @@
-import { BlockKind, paddedLineFeed } from "../constants/block.ts";
+import { BlockKind } from "../constants/block.ts";
 import { emptyArray, emptySet, shiftTail } from "../primitives.ts";
 import { SourceView } from "../source-view.ts";
 import type { BlockScanChange, BlockStructure } from "../block/scanner.ts";
@@ -176,7 +176,12 @@ export class InlineRegionState implements DefinitionLookup {
     const oldEnd = tokenChange?.oldEnd ?? 0;
     const newEnd = tokenChange?.newEnd ?? tokens.length;
     // A frame header with an empty span can match while its InlineChunk changed; step back to it.
-    while (oldStart > 0 && tokens.kind(oldStart) === BlockKind.InlineChunk) {
+    while (
+      oldStart > 0 && (
+        tokens.kind(oldStart) === BlockKind.InlineChunk ||
+        tokens.kind(oldStart) === BlockKind.PaddedInlineChunk
+      )
+    ) {
       oldStart--;
     }
     const suffixTokenDelta = newEnd - oldEnd;
@@ -194,13 +199,14 @@ export class InlineRegionState implements DefinitionLookup {
     let inserted: InlineRegion[] | undefined;
     for (let token = oldStart; token < newEnd; token++) {
       const nodeLength = tokens.nodeLength(token);
-      if (nodeLength <= 1 || tokens.kind(token + 1) !== BlockKind.InlineChunk) {
+      const chunkKind = nodeLength > 1 ? tokens.kind(token + 1) : BlockKind.None;
+      if (chunkKind !== BlockKind.InlineChunk && chunkKind !== BlockKind.PaddedInlineChunk) {
         continue;
       }
       const region = new InlineRegion();
       region.reset(source, tokens, token, nodeLength);
       region.tokenStart = token;
-      const hasPaddedLineFeed = tokens.value(token) === paddedLineFeed;
+      const hasPaddedLineFeed = chunkKind === BlockKind.PaddedInlineChunk;
       const rawTokens = this.#profile.tokenize(
         region.text,
         hasPaddedLineFeed,

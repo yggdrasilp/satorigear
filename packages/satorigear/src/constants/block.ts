@@ -9,6 +9,7 @@ export const enum BlockRole {
 export const enum BlockKind {
   None,
   InlineChunk,
+  PaddedInlineChunk,
   BlockComponentAttributes,
 
   Heading1Open = BlockRole.Open,
@@ -51,5 +52,3 @@ export const enum BlockKind {
   TableAlignRight,
   TableAlignCenter,
 }
-
-export const paddedLineFeed = Symbol();

@@ -1,6 +1,6 @@
 import type { Paragraph } from "mdast";
 import { tabWidthAt } from "../../block/lines.ts";
-import { BlockKind, paddedLineFeed } from "../../constants/block.ts";
+import { BlockKind } from "../../constants/block.ts";
 import { Character } from "../../constants/character.ts";
 import { buildInlineFragment } from "../../fragment/inline.ts";
 import { setextMarkerAt } from "./heading.ts";
@@ -84,7 +84,7 @@ export const feature: SyntaxFeature = {
         }
         tokens.closeInlineFrame(openToken, kind, contentOffset, underlineEnd ?? chunkEnd, chunkOffset, chunkEnd);
         if (hasPaddedLineFeed) {
-          tokens.setValue(openToken, paddedLineFeed);
+          tokens.setKind(openToken + 1, BlockKind.PaddedInlineChunk);
         }
         return index;
       },

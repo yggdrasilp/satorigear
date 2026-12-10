@@ -344,12 +344,6 @@ export class BlockTokenStream implements DefinitionLookup {
     return this.#metadata?.[index]?.value as T | undefined;
   }
 
-  setValue(index: number, value: unknown): void {
-    const metadata = this.#ensureMetadata(index + 1);
-    metadata[index] ??= {};
-    metadata[index].value = value;
-  }
-
   addDefinition(key: string): void {
     this.#updateDefinitionCount(key, 1);
   }
