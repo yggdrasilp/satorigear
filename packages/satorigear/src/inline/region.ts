@@ -8,6 +8,8 @@ import type { InlineTokenStream } from "./tokens.ts";
 
 const definitionAny = Symbol();
 
+type DependencyKey = string | typeof definitionAny;
+
 export type ResolvedInlineRegion = SourceView & Readonly<
   Pick<InlineRegion, "tokenStart" | "tokens">
 >;
@@ -18,7 +20,7 @@ class InlineRegion extends SourceView {
   tokenStart = 0;
   tokens: InlineTokenStream = emptyArray;
   rawTokens: InlineTokenStream = emptyArray;
-  dependencies?: string | Set<string> | typeof definitionAny;
+  dependencies?: DependencyKey | Set<string>;
 
   depends(changes: ReadonlySet<string>): boolean {
     const dependencies = this.dependencies;
@@ -38,11 +40,12 @@ class InlineRegion extends SourceView {
 }
 
 export class InlineRegionState implements DefinitionLookup {
-  // Inline regions resolve serially, so this instance tracks dependencies for the active region.
+  // Inline regions resolve serially, so this instance tracks dependencies directly into #dependents.
   #profile: InlineProfile;
   #structure: BlockStructure;
   // Packed in source (tokenStart) order so suffix shifts touch only live regions.
   #regions: InlineRegion[] = [];
+  #dependents = new Map<DependencyKey, Set<InlineRegion>>();
   #cursor = 0;
   #resolving?: InlineRegion;
 
@@ -68,19 +71,7 @@ export class InlineRegionState implements DefinitionLookup {
   }
 
   hasDefinition(key: string): boolean {
-    const region = this.#resolving!;
-    const dependencies = region.dependencies;
-    if (dependencies === void 0) {
-      region.dependencies = key;
-    }
-    else if (typeof dependencies === "string") {
-      if (dependencies !== key) {
-        region.dependencies = new Set([dependencies, key]);
-      }
-    }
-    else if (dependencies !== definitionAny) {
-      dependencies.add(key);
-    }
+    this.#trackDependency(key);
     return this.#structure.tokens.hasDefinition(key);
   }
 
@@ -88,7 +79,7 @@ export class InlineRegionState implements DefinitionLookup {
     const hasAny = this.#structure.tokens.hasDefinitions();
     if (!hasAny) {
       // Without keys to consult, any later definition can change a bracket candidate.
-      this.#resolving!.dependencies = definitionAny;
+      this.#trackDependency(definitionAny);
     }
     return hasAny;
   }
@@ -109,8 +100,58 @@ export class InlineRegionState implements DefinitionLookup {
     return low;
   }
 
-  #resolve(region: InlineRegion, rawTokens: InlineTokenStream): void {
+  #trackDependency(key: DependencyKey): void {
+    const region = this.#resolving!;
+    const dependencies = region.dependencies;
+    if (dependencies === void 0) {
+      region.dependencies = key;
+    }
+    else if (dependencies === definitionAny || key === definitionAny || dependencies === key) {
+      return;
+    }
+    else if (typeof dependencies === "object") {
+      if (dependencies.has(key)) {
+        return;
+      }
+      dependencies.add(key);
+    }
+    else {
+      region.dependencies = new Set([dependencies, key]);
+    }
+    let set = this.#dependents.get(key);
+    if (!set) {
+      this.#dependents.set(key, set = new Set());
+    }
+    set.add(region);
+  }
+
+  #detach(region: InlineRegion): void {
+    const dependencies = region.dependencies;
+    if (dependencies === void 0) {
+      return;
+    }
     region.dependencies = void 0;
+    if (typeof dependencies === "object") {
+      for (const key of dependencies) {
+        this.#removeDependent(key, region);
+      }
+      return;
+    }
+    this.#removeDependent(dependencies, region);
+  }
+
+  #removeDependent(key: DependencyKey, region: InlineRegion): void {
+    const set = this.#dependents.get(key);
+    if (set) {
+      set.delete(region);
+      if (set.size === 0) {
+        this.#dependents.delete(key);
+      }
+    }
+  }
+
+  #resolve(region: InlineRegion, rawTokens: InlineTokenStream): void {
+    this.#detach(region);
     this.#resolving = region;
     try {
       region.tokens = rawTokens.length
@@ -142,11 +183,11 @@ export class InlineRegionState implements DefinitionLookup {
     const definitionMembershipChanges = tokenChange?.definitionMembershipChanges ?? emptySet;
     this.#cursor = 0;
 
-    // 1. Locate replaced regions in [oldStart, oldEnd).
+    // 1. Detach replaced regions in [oldStart, oldEnd).
     const regionStart = change ? this.#indexAt(oldStart) : 0;
     let regionEnd = regionStart;
     while (regionEnd < regions.length && regions[regionEnd].tokenStart < oldEnd) {
-      regionEnd++;
+      this.#detach(regions[regionEnd++]);
     }
 
     // 2. Tokenize and resolve only newly emitted inline frames in [oldStart, newEnd).
@@ -186,49 +227,53 @@ export class InlineRegionState implements DefinitionLookup {
       for (let index = 0; index < insertedLength; index++) {
         regions[regionStart + index] = inserted![index];
       }
-      if (offsetDelta !== 0 || suffixTokenDelta !== 0) {
+      if (offsetDelta || suffixTokenDelta) {
         for (let index = newRegionEnd; index < regions.length; index++) {
           const region = regions[index];
-          if (suffixTokenDelta !== 0) {
+          if (suffixTokenDelta) {
             region.tokenStart += suffixTokenDelta;
           }
-          if (offsetDelta !== 0) {
+          if (offsetDelta) {
             region.shift(offsetDelta);
           }
         }
       }
     }
 
-    // 4. Propagate changed definition visibility to surviving regions outside [oldStart, newEnd).
-    let invalidatedBlocks: number[] | undefined;
-    if (definitionMembershipChanges.size > 0) {
-      const records = structure.records;
-      let blockIndex = 0;
-      let lastBlock = -1;
-      for (let index = 0; index < regions.length; index++) {
-        if (index === regionStart && regionStart < newRegionEnd) {
-          index = newRegionEnd - 1;
-          continue;
-        }
-        const region = regions[index];
-        if (!region.depends(definitionMembershipChanges)) {
-          continue;
-        }
-        const wasWildcard = region.dependencies === definitionAny;
-        this.#resolve(region, region.rawTokens);
-        if (!wasWildcard || region.depends(definitionMembershipChanges)) {
-          while (blockIndex + 1 < records.length && records.tokenStart(blockIndex + 1) <= region.tokenStart) {
-            blockIndex++;
+    // 4. Propagate changed definition visibility to surviving dependents outside [oldStart, newEnd).
+    let invalidatedBlocks: Set<number> | undefined;
+    if (definitionMembershipChanges.size) {
+      const dependents = this.#dependents;
+      const wildcard = dependents.get(definitionAny);
+      let candidates = wildcard ? new Set(wildcard) : void 0;
+      for (const key of definitionMembershipChanges) {
+        const set = dependents.get(key);
+        if (set) {
+          candidates ??= new Set();
+          for (const region of set) {
+            candidates.add(region);
           }
-          if ((blockIndex < oldRecordStart || blockIndex >= newRecordEnd) && blockIndex !== lastBlock) {
-            invalidatedBlocks ??= [];
-            invalidatedBlocks.push(blockIndex);
-            lastBlock = blockIndex;
+        }
+      }
+      if (candidates) {
+        const records = structure.records;
+        for (const region of candidates) {
+          if (region.tokenStart >= oldStart && region.tokenStart < newEnd) {
+            continue;
+          }
+          const wasWildcard = region.dependencies === definitionAny;
+          this.#resolve(region, region.rawTokens);
+          if (!wasWildcard || region.depends(definitionMembershipChanges)) {
+            const blockIndex = records.indexAt(region.tokenStart);
+            if (blockIndex < oldRecordStart || blockIndex >= newRecordEnd) {
+              invalidatedBlocks ??= new Set();
+              invalidatedBlocks.add(blockIndex);
+            }
           }
         }
       }
     }
 
-    return invalidatedBlocks ?? emptyArray;
+    return invalidatedBlocks ? [...invalidatedBlocks].sort((a, b) => a - b) : emptyArray;
   }
 }

@@ -376,6 +376,21 @@ class BlockRecords {
     return low;
   }
 
+  indexAt(token: number): number {
+    let low = 0;
+    let high = this.length;
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      if (this.#fields[middle * BlockRecordField.Stride + BlockRecordField.TokenEnd] <= token) {
+        low = middle + 1;
+      }
+      else {
+        high = middle;
+      }
+    }
+    return low;
+  }
+
   replace(
     start: number,
     oldEnd: number,
