@@ -1,7 +1,7 @@
 import type { Root } from "mdast";
 import { type BlockScanChange, BlockScanner, type SourceChange } from "./block/scanner.ts";
 import { buildBlockNode, createBuildContext } from "./fragment/block.ts";
-import { InlineRegionCursor, InlineRegionState } from "./inline/region.ts";
+import { InlineRegionState } from "./inline/region.ts";
 import { shiftTail } from "./primitives.ts";
 import type { SyntaxProfile } from "./profile/types.ts";
 import type { SourcePosition, SourceSpan } from "./source-view.ts";
@@ -109,7 +109,6 @@ export class DocumentImpl implements Document {
 
   #updateTree(invalidatedBlocks: readonly number[], change?: BlockScanChange, damageStart = 0): void {
     const records = this.#blockScanner.records;
-    const regionsByBlock = this.#regionState.regionsByBlock;
     const root = this.#tree;
     const children = root.children;
     let rebuildStart = change?.stableBlockCount ?? 0;
@@ -123,13 +122,12 @@ export class DocumentImpl implements Document {
     const startLine = children[firstChild - 1]?.position?.end.line ?? 1;
     const locator = this.#blockScanner.locator(startLine - 1);
 
-    // Reuse one cursor across all rebuilt blocks; emitted nodes retain no build context.
     const context = createBuildContext(
       this.#source,
       this.#blockScanner,
       this.#profile.inline,
       locator,
-      new InlineRegionCursor(),
+      this.#regionState,
     );
 
     const oldRebuildEnd = change?.oldRecordEnd ?? 0;
@@ -147,12 +145,10 @@ export class DocumentImpl implements Document {
     ) {
       const index = invalidatedBlocks[invalidatedIndex++];
       if (index < rebuildStart) {
-        context.cursor?.reset(regionsByBlock[index]);
         children[index] = buildBlockNode(records.tokenStart(index), context);
       }
     }
     for (let index = rebuildStart; index < newRebuildEnd; index++) {
-      context.cursor?.reset(regionsByBlock[index]);
       children[index] = buildBlockNode(records.tokenStart(index), context);
     }
 
@@ -167,7 +163,6 @@ export class DocumentImpl implements Document {
       if (retainedStart < index && shifted) {
         shiftPositions(children, retainedStart, index, suffixOffsetDelta, lineDelta);
       }
-      context.cursor?.reset(regionsByBlock[index]);
       children[index] = buildBlockNode(records.tokenStart(index), context);
       retainedStart = index + 1;
     }

@@ -3,14 +3,14 @@ import { emptyArray } from "../primitives.ts";
 import { type SourceLocator, SourceView } from "../source-view.ts";
 import type { BlockStructure } from "../block/scanner.ts";
 import type { InlineProfile } from "../inline/profile.ts";
-import type { InlineRegionCursor } from "../inline/region.ts";
+import type { InlineRegionLookup } from "../inline/region.ts";
 import type { InlineBuildContext } from "./inline.ts";
 
 // Core owns build traversal; profiles supply every syntax-specific node builder.
 export type BlockNodeBuilder<T extends object = Node> = (tokenStart: number, context: BlockBuildContext) => T;
 
 export interface BlockBuildContext extends InlineBuildContext {
-  cursor: InlineRegionCursor | undefined;
+  regions: InlineRegionLookup | undefined;
   structure: BlockStructure;
   source: string;
 }
@@ -20,14 +20,14 @@ export function createBuildContext(
   structure: BlockStructure,
   profile: InlineProfile,
   locator: SourceLocator,
-  cursor?: InlineRegionCursor,
+  regions?: InlineRegionLookup,
 ): BlockBuildContext {
   return {
     source,
     structure,
     profile,
     locator,
-    cursor,
+    regions,
     tokens: emptyArray,
     tokenIndex: 0,
     tableCell: false,

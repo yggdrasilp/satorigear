@@ -316,8 +316,8 @@ export function buildInlineFragment(tokenStart: number, context: BlockBuildConte
   let tokens: InlineTokenStream;
   let view: SourceView;
 
-  if (context.cursor) {
-    const region = context.cursor.take(tokenStart);
+  if (context.regions) {
+    const region = context.regions.regionAt(tokenStart);
     if (!region) {
       return {
         children: [],
