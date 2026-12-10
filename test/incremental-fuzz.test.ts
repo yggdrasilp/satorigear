@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { tests } from "commonmark-spec";
 import { describe, expect, it } from "vitest";
-import { createParser, type TextEdit } from "../packages/satorigear/src/index.ts";
+import { type BlockChange, createParser, type TextEdit } from "../packages/satorigear/src/index.ts";
 
 const parser = createParser();
 
@@ -40,20 +40,45 @@ function nextEdits(source: string, choose: () => number, step: number): TextEdit
   return [{ start, end, text: replacements[Math.floor(choose() * replacements.length)] }];
 }
 
+function verifyBlockChange<T>(mirror: T[], next: readonly T[], change: BlockChange, label: string): void {
+  const { start, removed, inserted, updated } = change;
+  mirror.splice(start, removed, ...next.slice(start, start + inserted));
+  let previous = -1;
+  for (const index of updated) {
+    if (index <= previous || index >= next.length || index >= start && index < start + inserted) {
+      throw new Error(`Invalid BlockChange.updated in ${label}`);
+    }
+    mirror[index] = next[index];
+    previous = index;
+  }
+  if (
+    start < 0 ||
+    removed < 0 ||
+    inserted < 0 ||
+    mirror.length !== next.length ||
+    mirror.some((n, i) => n !== next[i])
+  ) {
+    throw new Error(`DocumentChange mismatch in ${label}`);
+  }
+}
+
 describe("incremental differential fuzz", () => {
   it("matches fresh parsing after edits across the CommonMark corpus", { timeout: 30_000 }, () => {
     for (const [caseIndex, test] of tests.entries()) {
       let source = test.markdown.replace(/→/g, "\t");
       const document = parser.createDocument(source);
+      const mirror = [...document.tree.children];
       const choose = random(caseIndex + 1);
       for (let step = 0; step < 8; step++) {
         const edits = nextEdits(source, choose, step);
         source = applyEdits(source, edits);
-        document.edit(edits);
+        const { blockChange } = document.edit(edits);
         const incremental = document.tree;
+        const label = `CommonMark example ${caseIndex + 1}, step ${step + 1}`;
+        verifyBlockChange(mirror, incremental.children, blockChange, label);
         const fresh = parser.parse(source);
         if (!isDeepStrictEqual(incremental, fresh)) {
-          throw new Error(`Incremental mismatch after CommonMark example ${caseIndex + 1}, step ${step + 1}`);
+          throw new Error(`Incremental mismatch after ${label}`);
         }
         expect(document.source).toBe(source);
       }

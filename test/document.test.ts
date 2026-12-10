@@ -53,7 +53,15 @@ describe("markdown document", () => {
 
   it("accepts an empty edit batch as a no-op", () => {
     const document = parser.createDocument("text\n");
-    expect(document.edit([])).toEqual({ changedSpan: { start: 0, end: 0 } });
+    expect(document.edit([])).toEqual({
+      changedSpan: { start: 0, end: 0 },
+      blockChange: {
+        start: 0,
+        removed: 0,
+        inserted: 0,
+        updated: [],
+      },
+    });
     expect(document.source).toBe("text\n");
   });
 
@@ -194,7 +202,8 @@ describe("markdown document", () => {
     ].join("\r\n\r\n"));
     const retained = [1, 3, 5].map((index) => document.tree.children[index]);
     for (const text of ["[k]: /a\r\n  ", prefix]) {
-      document.edit([{ start: 0, end: prefix.length, text }]);
+      const { blockChange } = document.edit([{ start: 0, end: prefix.length, text }]);
+      expect(blockChange).toEqual({ start: 0, removed: 1, inserted: 1, updated: [2, 4] });
       expect(document.tree).toEqual(parser.parse(document.source));
       for (const [index, node] of retained.entries()) {
         expect(document.tree.children[2 * index + 1]).toBe(node);
@@ -268,9 +277,20 @@ describe("markdown document", () => {
       "\n### repeated\n",
     ];
 
+    const mirror = [...document.tree.children];
     for (const text of chunks) {
       const start = document.source.length;
-      document.edit([{ start, end: start, text }]);
+      const { blockChange } = document.edit([{ start, end: start, text }]);
+      mirror.splice(
+        blockChange.start,
+        blockChange.removed,
+        ...document.tree.children.slice(blockChange.start, blockChange.start + blockChange.inserted),
+      );
+      for (const index of blockChange.updated) {
+        mirror[index] = document.tree.children[index];
+      }
+      expect(mirror.length).toBe(document.tree.children.length);
+      expect(mirror.every((node, index) => node === document.tree.children[index])).toBe(true);
       expect(document.tree).toEqual(streamParser.parse(document.source));
     }
   });
