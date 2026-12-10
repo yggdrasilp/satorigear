@@ -18,16 +18,17 @@ class Parser {
     this.profile = createProfile(options?.features);
   }
 
-  parse(source: string): Root {
+  // Keep methods bound so callers can destructure or pass them as callbacks.
+  parse = (source: string): Root => {
     this.#blockScanner ??= new BlockScanner(this.profile.block);
     return this.#blockScanner.parse(source, this.profile.inline);
-  }
+  };
 }
 
 class DocumentParser extends Parser {
-  createDocument(source: string): Document {
+  createDocument = (source: string): Document => {
     return new DocumentImpl(source, this.profile);
-  }
+  };
 }
 
 export const createParser = (options?: ParserOptions): Parser => new Parser(options);
