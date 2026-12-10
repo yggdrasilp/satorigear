@@ -33,26 +33,52 @@ export interface DefinitionLookup {
   hasDefinitions: () => boolean;
 }
 
+/** Entries sorted by their starting token, read in order while building a tree. */
+export class BlockTokenIndex<I, O extends { tokenStart: number } = I & { tokenStart: number }> {
+  readonly entries: O[] = [];
+  #next = 0;
+
+  indexAt(token: number): number {
+    const entries = this.entries;
+    let low = 0;
+    let high = entries.length;
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      if (entries[middle].tokenStart < token) {
+        low = middle + 1;
+      }
+      else {
+        high = middle;
+      }
+    }
+    return low;
+  }
+
+  at(token: number): O | undefined {
+    const entries = this.entries;
+    let index = this.#next;
+    if (entries[index]?.tokenStart !== token) {
+      index = this.indexAt(token);
+      if (entries[index]?.tokenStart !== token) {
+        return;
+      }
+    }
+    this.#next = index + 1;
+    return entries[index];
+  }
+}
+
 export class BlockTokenStream implements DefinitionLookup {
   #definitionCounts: Map<string, number> | undefined;
   #fieldLength = 0;
   #fields: Int32Array = new Int32Array();
-  #metadata?: (BlockTokenMeta | undefined)[];
+  #meta = new BlockTokenIndex<BlockTokenMeta>();
   #opens: number[] = [];
 
   reset(): void {
     this.#definitionCounts = void 0;
-    const metadata = this.#metadata;
-    if (metadata) {
-      const used = Math.min(metadata.length, this.length);
-      for (let index = 0; index < used; index++) {
-        metadata[index] = void 0;
-      }
-      // The metadata array grows by doubling. Keep one growth step of slack.
-      const reserve = Math.max(used, BlockTokenCapacity.Initial);
-      if (metadata.length > reserve * 2) {
-        metadata.length = reserve;
-      }
+    if (this.#meta.entries.length) {
+      this.#meta.entries.length = 0;
     }
     this.#fieldLength = 0;
     // Completed scans already emptied the stack; only a partial scan needs clearing.
@@ -78,9 +104,12 @@ export class BlockTokenStream implements DefinitionLookup {
       this.#indexToken(field, kind);
     }
     if (meta) {
-      const index = field / BlockTokenField.Stride;
-      const metadata = this.#ensureMetadata(index + 1);
-      metadata[index] = meta;
+      this.#meta.entries.push({
+        tokenStart: field / BlockTokenField.Stride,
+        node: meta.node,
+        definitionKey: meta.definitionKey,
+        value: meta.value,
+      });
       const definitionKey = meta.definitionKey;
       if (definitionKey !== void 0) {
         this.addDefinition(definitionKey);
@@ -179,17 +208,17 @@ export class BlockTokenStream implements DefinitionLookup {
     const newEnd = start + replacementLength - stableSuffixLength;
     // Stable prefix and suffix keys matched above, so only the narrowed ranges can change membership.
     let membershipChanges: Set<string> | undefined;
-    const removedEnd = Math.min(oldEnd, this.#metadata?.length ?? 0);
-    for (let index = oldStart; index < removedEnd; index++) {
-      const key = this.#metadata?.[index]?.definitionKey;
+    const removedEnd = this.#meta.indexAt(oldEnd);
+    for (let index = this.#meta.indexAt(oldStart); index < removedEnd; index++) {
+      const key = this.#meta.entries[index].definitionKey;
       if (key !== void 0 && this.#updateDefinitionCount(key, -1)) {
         membershipChanges ??= new Set();
         membershipChanges.add(key);
       }
     }
-    const addedEnd = Math.min(replacementLength - stableSuffixLength, replacement.#metadata?.length ?? 0);
-    for (let index = stablePrefixLength; index < addedEnd; index++) {
-      const key = replacement.#metadata?.[index]?.definitionKey;
+    const addedEnd = replacement.#meta.indexAt(replacementLength - stableSuffixLength);
+    for (let index = replacement.#meta.indexAt(stablePrefixLength); index < addedEnd; index++) {
+      const key = replacement.#meta.entries[index].definitionKey;
       if (key !== void 0 && this.#updateDefinitionCount(key, 1) && !membershipChanges?.delete(key)) {
         membershipChanges ??= new Set();
         membershipChanges.add(key);
@@ -226,29 +255,21 @@ export class BlockTokenStream implements DefinitionLookup {
     );
     this.#fieldLength = fieldLength;
 
-    // 3. Preserve metadata outside the replaced range. Only a shifted suffix needs new slots.
-    const metadata = this.#metadata;
-    if (metadata) {
-      if (metadata.length > previousLength) {
-        metadata.length = previousLength;
-      }
-      if (end >= metadata.length) {
-        metadata.length = Math.min(writeStart, metadata.length);
-      }
-      else {
-        shiftTail(metadata, end, newSuffixStart);
-        metadata.fill(void 0, writeStart, newSuffixStart);
-      }
+    // 3. Splice packed metadata entries and shift surviving suffix token indices.
+    const entries = this.#meta.entries;
+    const incoming = replacement.#meta.entries;
+    const first = this.#meta.indexAt(writeStart);
+    const readStart = replacement.#meta.indexAt(preservedPrefix);
+    const newMetaEnd = first + incoming.length - readStart;
+    shiftTail(entries, this.#meta.indexAt(end), newMetaEnd);
+    for (let read = readStart, write = first; read < incoming.length; read++, write++) {
+      const entry = incoming[read];
+      entry.tokenStart += start;
+      entries[write] = entry;
     }
-    const replacementMetadata = replacement.#metadata;
-    if (replacementMetadata && preservedPrefix < replacementMetadata.length) {
-      const copyEnd = Math.min(replacementLength, replacementMetadata.length);
-      const target = this.#ensureMetadata(writeStart + copyEnd - preservedPrefix);
-      for (let read = preservedPrefix, write = writeStart; read < copyEnd; read++, write++) {
-        const value = replacementMetadata[read];
-        if (value) {
-          target[write] = value;
-        }
+    if (indexDelta !== 0) {
+      for (let index = newMetaEnd; index < entries.length; index++) {
+        entries[index].tokenStart += indexDelta;
       }
     }
 
@@ -271,15 +292,6 @@ export class BlockTokenStream implements DefinitionLookup {
     return this.#fields;
   }
 
-  #ensureMetadata(length: number): (BlockTokenMeta | undefined)[] {
-    // Size before sparse writes so V8 keeps fast elements instead of degrading to dictionary mode.
-    const metadata = this.#metadata ??= new Array(Math.max(length, BlockTokenCapacity.Initial));
-    if (length > metadata.length) {
-      metadata.length = Math.max(length, metadata.length * 2);
-    }
-    return metadata;
-  }
-
   #matchesAfterShift(
     index: number,
     next: BlockTokenStream,
@@ -299,8 +311,8 @@ export class BlockTokenStream implements DefinitionLookup {
     ) {
       return false;
     }
-    const metadata = this.#metadata?.[index];
-    const nextMetadata = next.#metadata?.[nextIndex];
+    const metadata = this.#meta.at(index);
+    const nextMetadata = next.#meta.at(nextIndex);
     if (
       metadata !== nextMetadata && (
         metadata?.definitionKey !== nextMetadata?.definitionKey ||
@@ -337,11 +349,11 @@ export class BlockTokenStream implements DefinitionLookup {
   }
 
   node(index: number): DirectNode["node"] | undefined {
-    return this.#metadata?.[index]?.node;
+    return this.#meta.at(index)?.node;
   }
 
   value<T>(index: number): T | undefined {
-    return this.#metadata?.[index]?.value as T | undefined;
+    return this.#meta.at(index)?.value as T | undefined;
   }
 
   addDefinition(key: string): void {

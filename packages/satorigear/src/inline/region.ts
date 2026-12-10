@@ -1,8 +1,8 @@
+import { BlockTokenIndex, type DefinitionLookup } from "../block/tokens.ts";
 import { BlockKind } from "../constants/block.ts";
 import { emptyArray, emptySet, shiftTail } from "../primitives.ts";
 import { SourceView } from "../source-view.ts";
 import type { BlockScanChange, BlockStructure } from "../block/scanner.ts";
-import type { DefinitionLookup } from "../block/tokens.ts";
 import type { InlineProfile } from "./profile.ts";
 import type { InlineTokenStream } from "./tokens.ts";
 
@@ -44,9 +44,8 @@ export class InlineRegionState implements DefinitionLookup {
   #profile: InlineProfile;
   #structure: BlockStructure;
   // Packed in source (tokenStart) order so suffix shifts touch only live regions.
-  #regions: InlineRegion[] = [];
+  #regions = new BlockTokenIndex<InlineRegion>();
   #dependents = new Map<DependencyKey, Set<InlineRegion>>();
-  #cursor = 0;
   #resolving?: InlineRegion;
 
   constructor(profile: InlineProfile, structure: BlockStructure) {
@@ -55,19 +54,7 @@ export class InlineRegionState implements DefinitionLookup {
   }
 
   regionAt(tokenStart: number): ResolvedInlineRegion | undefined {
-    const regions = this.#regions;
-    let index = this.#cursor;
-    if (regions[index]?.tokenStart === tokenStart) {
-      this.#cursor = index + 1;
-      return regions[index];
-    }
-    index = this.#indexAt(tokenStart);
-    const region = regions[index];
-    if (region?.tokenStart !== tokenStart) {
-      return;
-    }
-    this.#cursor = index + 1;
-    return region;
+    return this.#regions.at(tokenStart);
   }
 
   hasDefinition(key: string): boolean {
@@ -82,22 +69,6 @@ export class InlineRegionState implements DefinitionLookup {
       this.#trackDependency(definitionAny);
     }
     return hasAny;
-  }
-
-  #indexAt(tokenStart: number): number {
-    const regions = this.#regions;
-    let low = 0;
-    let high = regions.length;
-    while (low < high) {
-      const middle = (low + high) >>> 1;
-      if (regions[middle].tokenStart < tokenStart) {
-        low = middle + 1;
-      }
-      else {
-        high = middle;
-      }
-    }
-    return low;
   }
 
   #trackDependency(key: DependencyKey): void {
@@ -167,7 +138,7 @@ export class InlineRegionState implements DefinitionLookup {
   update(source: string, change?: BlockScanChange): readonly number[] {
     const structure = this.#structure;
     const tokens = structure.tokens;
-    const regions = this.#regions;
+    const regions = this.#regions.entries;
     const oldRecordStart = change?.oldRecordStart ?? 0;
     const newRecordEnd = change?.newRecordEnd ?? structure.records.length;
     const offsetDelta = change?.offsetDelta ?? 0;
@@ -186,10 +157,9 @@ export class InlineRegionState implements DefinitionLookup {
     }
     const suffixTokenDelta = newEnd - oldEnd;
     const definitionMembershipChanges = tokenChange?.definitionMembershipChanges ?? emptySet;
-    this.#cursor = 0;
 
     // 1. Detach replaced regions in [oldStart, oldEnd).
-    const regionStart = change ? this.#indexAt(oldStart) : 0;
+    const regionStart = change ? this.#regions.indexAt(oldStart) : 0;
     let regionEnd = regionStart;
     while (regionEnd < regions.length && regions[regionEnd].tokenStart < oldEnd) {
       this.#detach(regions[regionEnd++]);
