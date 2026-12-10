@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createParser, type Emoji } from "../../packages/satorigear/src/index.ts";
+import { createDocumentParser, type Emoji } from "../../packages/satorigear/src/index.ts";
 
-const parser = createParser({ features: { emoji: true } });
-const componentParser = createParser({ features: { component: true, emoji: true } });
-const defaultParser = createParser();
+const parser = createDocumentParser({ features: { emoji: true } });
+const componentParser = createDocumentParser({ features: { component: true, emoji: true } });
+const defaultParser = createDocumentParser();
 
 function emojisOf(source: string, target = parser): Emoji[] {
   const block = target.parse(source).children[0];

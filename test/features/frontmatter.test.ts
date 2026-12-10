@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createParser } from "../../packages/satorigear/src/index.ts";
+import { createDocumentParser } from "../../packages/satorigear/src/index.ts";
 
-const hyphenParser = createParser({ features: { frontmatter: { marker: "-" } } });
-const plusParser = createParser({ features: { frontmatter: { marker: "+" } } });
-const frontmatterParser = createParser({ features: { frontmatter: true } });
+const hyphenParser = createDocumentParser({ features: { frontmatter: { marker: "-" } } });
+const plusParser = createDocumentParser({ features: { frontmatter: { marker: "+" } } });
+const frontmatterParser = createDocumentParser({ features: { frontmatter: true } });
 
 describe("frontmatter", () => {
   it("uses hyphen fences when enabled without options", () => {

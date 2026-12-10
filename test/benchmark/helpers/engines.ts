@@ -1,5 +1,5 @@
 import { fromMarkdown } from "mdast-util-from-markdown";
-import { createParser } from "satorigear";
+import { createDocumentParser } from "satorigear";
 import { markdownToMdast, type TreeOptions } from "satteri";
 
 export interface Engine {
@@ -15,7 +15,7 @@ function selectEngines(engines: readonly Engine[]): readonly Engine[] {
 }
 
 export function createCommonmarkEngines(): readonly Engine[] {
-  const satorigear = createParser();
+  const satorigear = createDocumentParser();
   const satteriOptions: TreeOptions = {
     features: {
       frontmatter: false,
@@ -30,7 +30,7 @@ export function createCommonmarkEngines(): readonly Engine[] {
 }
 
 export function createFeatureEngines(): readonly Engine[] {
-  const satorigear = createParser({
+  const satorigear = createDocumentParser({
     features: {
       autolinkLiteral: true,
       footnote: true,

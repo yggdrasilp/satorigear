@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createParser } from "../../packages/satorigear/src/index.ts";
+import { createDocumentParser } from "../../packages/satorigear/src/index.ts";
 
-const parser = createParser({ features: { math: true } });
-const strictParser = createParser({ features: { math: { singleDollarTextMath: false } } });
-const componentParser = createParser({
+const parser = createDocumentParser({ features: { math: true } });
+const strictParser = createDocumentParser({ features: { math: { singleDollarTextMath: false } } });
+const componentParser = createDocumentParser({
   features: {
     attributes: true,
     component: true,

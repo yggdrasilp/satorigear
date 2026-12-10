@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createParser } from "../../packages/satorigear/src/index.ts";
+import { createDocumentParser } from "../../packages/satorigear/src/index.ts";
 
-const parser = createParser({ features: { strikethrough: true } });
-const strictParser = createParser({ features: { strikethrough: { singleTilde: false } } });
-const compositeParser = createParser({
+const parser = createDocumentParser({ features: { strikethrough: true } });
+const strictParser = createDocumentParser({ features: { strikethrough: { singleTilde: false } } });
+const compositeParser = createDocumentParser({
   features: {
     attributes: true,
     component: true,

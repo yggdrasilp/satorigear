@@ -34,9 +34,10 @@ pnpm i satorigear
 ## Usage
 
 ```ts
-import { createParser } from "satorigear";
+// Or `import { createParser }` if you don't need incremental documents.
+import { createDocumentParser } from "satorigear";
 
-const parser = createParser({
+const parser = createDocumentParser({
   features: {
     attributes: true,
     binding: true,

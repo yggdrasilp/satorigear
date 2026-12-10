@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { createParser } from "../../packages/satorigear/src/index.ts";
+import { createDocumentParser } from "../../packages/satorigear/src/index.ts";
 
-const parser = createParser({ features: { footnote: true } });
-const componentParser = createParser({ features: { component: true, footnote: true } });
+const parser = createDocumentParser({ features: { footnote: true } });
+const componentParser = createDocumentParser({ features: { component: true, footnote: true } });
 
 describe("footnote", () => {
   it("builds references and definitions as mdast associations", () => {

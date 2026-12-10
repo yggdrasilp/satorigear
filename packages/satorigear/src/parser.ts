@@ -2,27 +2,36 @@ import type { Root } from "mdast";
 import { BlockScanner } from "./block/scanner.ts";
 import { type Document, DocumentImpl } from "./document.ts";
 import { createProfile, type FeatureOptions } from "./profile/index.ts";
-
-export interface Parser {
-  createDocument: (source: string) => Document;
-  parse: (source: string) => Root;
-}
+import type { SyntaxProfile } from "./profile/types.ts";
 
 export interface ParserOptions {
   features?: FeatureOptions;
 }
 
-export function createParser(options?: ParserOptions): Parser {
-  const profile = createProfile(options?.features);
+class Parser {
+  /** @internal */
+  profile: SyntaxProfile;
   // One-shot trees retain no syntax references, so parses can reuse the block workspace.
-  // Incremental documents receive an independent workspace below.
-  let blockScanner: BlockScanner | undefined;
+  #blockScanner: BlockScanner | undefined;
 
-  return {
-    createDocument: (source) => new DocumentImpl(source, profile),
-    parse: (source) => {
-      blockScanner ??= new BlockScanner(profile.block);
-      return blockScanner.parse(source, profile.inline);
-    },
-  };
+  constructor(options?: ParserOptions) {
+    this.profile = createProfile(options?.features);
+  }
+
+  parse(source: string): Root {
+    this.#blockScanner ??= new BlockScanner(this.profile.block);
+    return this.#blockScanner.parse(source, this.profile.inline);
+  }
 }
+
+class DocumentParser extends Parser {
+  createDocument(source: string): Document {
+    return new DocumentImpl(source, this.profile);
+  }
+}
+
+export const createParser = (options?: ParserOptions): Parser => new Parser(options);
+/** Extends the basic parser with the ability to create incremental document instances. */
+export const createDocumentParser = (options?: ParserOptions): DocumentParser => new DocumentParser(options);
+
+export type { DocumentParser, Parser };

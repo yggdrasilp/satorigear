@@ -1,13 +1,13 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { Root } from "mdast";
-import { createParser, type Document } from "../../packages/satorigear/src/index.ts";
+import { createDocumentParser, type Document } from "../../packages/satorigear/src/index.ts";
 
-const parser = createParser({ features: { attributes: true } });
-const bindingParser = createParser({ features: { attributes: true, binding: true } });
-const componentParser = createParser({ features: { attributes: true, component: true } });
-const componentOnlyParser = createParser({ features: { component: true } });
-const disabledParser = createParser({ features: { attributes: false } });
-const defaultParser = createParser();
+const parser = createDocumentParser({ features: { attributes: true } });
+const bindingParser = createDocumentParser({ features: { attributes: true, binding: true } });
+const componentParser = createDocumentParser({ features: { attributes: true, component: true } });
+const componentOnlyParser = createDocumentParser({ features: { component: true } });
+const disabledParser = createDocumentParser({ features: { attributes: false } });
+const defaultParser = createDocumentParser();
 
 describe("attributes", () => {
   it("attaches attributes to structured inline nodes", () => {

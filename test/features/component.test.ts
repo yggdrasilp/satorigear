@@ -2,15 +2,15 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import type { Root } from "mdast";
 import {
   type BlockComponent,
-  createParser,
+  createDocumentParser,
   type Document,
   type InlineComponent,
   type TextEdit,
 } from "../../packages/satorigear/src/index.ts";
 
-const parser = createParser({ features: { attributes: true, component: true } });
-const componentParser = createParser({ features: { component: true } });
-const defaultParser = createParser();
+const parser = createDocumentParser({ features: { attributes: true, component: true } });
+const componentParser = createDocumentParser({ features: { component: true } });
+const defaultParser = createDocumentParser();
 
 function component(source: string): BlockComponent | InlineComponent {
   const node = parser.parse(source).children[0];

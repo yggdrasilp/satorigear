@@ -1,7 +1,7 @@
 {
   "references": [
     {
-      "path": "./tsconfig.app.json"
+      "path": "./packages/satorigear/tsconfig.json"
     },
     {
       "path": "./tsconfig.node.json"

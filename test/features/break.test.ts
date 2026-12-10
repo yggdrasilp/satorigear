@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createParser } from "../../packages/satorigear/src/index.ts";
+import { createDocumentParser } from "../../packages/satorigear/src/index.ts";
 
-const parser = createParser();
-const breaksParser = createParser({ features: { breaks: true } });
-const componentParser = createParser({ features: { breaks: true, component: true } });
+const parser = createDocumentParser();
+const breaksParser = createDocumentParser({ features: { breaks: true } });
+const componentParser = createDocumentParser({ features: { breaks: true, component: true } });
 
 describe("break", () => {
   it("extends hard breaks across stripped block quote prefixes", () => {

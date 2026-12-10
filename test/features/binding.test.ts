@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createParser } from "../../packages/satorigear/src/index.ts";
+import { createDocumentParser } from "../../packages/satorigear/src/index.ts";
 
-const parser = createParser({ features: { binding: true } });
-const defaultParser = createParser();
-const compositeParser = createParser({
+const parser = createDocumentParser({ features: { binding: true } });
+const defaultParser = createDocumentParser();
+const compositeParser = createDocumentParser({
   features: {
     attributes: true,
     binding: true,

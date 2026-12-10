@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { createParser } from "../../packages/satorigear/src/index.ts";
+import { createDocumentParser } from "../../packages/satorigear/src/index.ts";
 
-const parser = createParser();
+const parser = createDocumentParser();
 
 describe("formatting", () => {
   it("uses original delimiter run lengths for the rule of three", () => {

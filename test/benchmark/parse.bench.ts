@@ -1,5 +1,5 @@
 import { bench, do_not_optimize, run, summary } from "mitata";
-import { createParser } from "satorigear";
+import { createDocumentParser } from "satorigear";
 import { load } from "./helpers/corpus.ts";
 import { createCommonmarkEngines } from "./helpers/engines.ts";
 import { corpusLabel, parseCorpus } from "./helpers/utils.ts";
@@ -11,7 +11,7 @@ if (process.env.BENCHMARK_ENGINE === void 0) {
   // Parser (profile) construction is intentionally separate from steady-state document parsing.
   summary(() => {
     bench("satorigear, create parser", () => {
-      do_not_optimize(createParser());
+      do_not_optimize(createDocumentParser());
     });
   });
 }

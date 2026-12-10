@@ -4,11 +4,12 @@
     "module": "nodenext",
     "moduleResolution": "nodenext",
     "types": [
-      "@types/node"
+      "node"
     ],
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    "stripInternal": true
   },
   "include": [
-    "packages/**/*.ts"
+    "src/**/*.ts"
   ]
 }

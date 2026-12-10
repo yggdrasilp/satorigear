@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { createParser } from "../../packages/satorigear/src/index.ts";
+import { createDocumentParser } from "../../packages/satorigear/src/index.ts";
 
-const parser = createParser({ features: { table: true } });
-const defaultParser = createParser();
+const parser = createDocumentParser({ features: { table: true } });
+const defaultParser = createDocumentParser();
 
 describe("table", () => {
   it("builds aligned GFM tables with inline cell content", () => {

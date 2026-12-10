@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { createParser } from "../../packages/satorigear/src/index.ts";
+import { createDocumentParser } from "../../packages/satorigear/src/index.ts";
 
-const parser = createParser({ features: { cjk: true } });
-const strikethroughParser = createParser({ features: { cjk: true, strikethrough: true } });
-const colonParser = createParser({ features: { component: true, emoji: true } });
-const defaultParser = createParser();
+const parser = createDocumentParser({ features: { cjk: true } });
+const strikethroughParser = createDocumentParser({ features: { cjk: true, strikethrough: true } });
+const colonParser = createDocumentParser({ features: { component: true, emoji: true } });
+const defaultParser = createDocumentParser();
 
 describe("cjk", () => {
   it("supports emphasis and strong delimiters adjacent to CJK characters and punctuation", () => {

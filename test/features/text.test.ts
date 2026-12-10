@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { createParser } from "../../packages/satorigear/src/index.ts";
+import { createDocumentParser } from "../../packages/satorigear/src/index.ts";
 
-const parser = createParser();
+const parser = createDocumentParser();
 
 describe("text", () => {
   it("replaces literal NUL before recognizing Markdown syntax", () => {

@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import { tests } from "commonmark-spec";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { afterAll, describe, expect, it } from "vitest";
-import { createParser } from "../packages/satorigear/src/index.ts";
+import { createDocumentParser } from "../packages/satorigear/src/index.ts";
 
 interface Failure {
   section: string;
@@ -11,7 +11,7 @@ interface Failure {
   actual: unknown;
 }
 
-const parser = createParser();
+const parser = createDocumentParser();
 const failures: Failure[] = [];
 let exact = 0;
 

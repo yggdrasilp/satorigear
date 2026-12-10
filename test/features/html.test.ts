@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { createParser } from "../../packages/satorigear/src/index.ts";
+import { createDocumentParser } from "../../packages/satorigear/src/index.ts";
 
-const parser = createParser();
+const parser = createDocumentParser();
 
 describe("html", () => {
   it("distinguishes block HTML terminators from inline starts and container markers", () => {

@@ -1,9 +1,9 @@
 import { isDeepStrictEqual } from "node:util";
 import { tests } from "commonmark-spec";
 import { describe, expect, it } from "vitest";
-import { type BlockChange, createParser, type TextEdit } from "../packages/satorigear/src/index.ts";
+import { type BlockChange, createDocumentParser, type TextEdit } from "../packages/satorigear/src/index.ts";
 
-const parser = createParser();
+const parser = createDocumentParser();
 
 function random(seed: number): () => number {
   let value = seed >>> 0;

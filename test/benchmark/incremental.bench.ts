@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer";
 import { bench, do_not_optimize, run, summary } from "mitata";
-import { createParser, type TextEdit } from "satorigear";
+import { createDocumentParser, type TextEdit } from "satorigear";
 import { load } from "./helpers/corpus.ts";
 
 interface EditScenario {
@@ -50,7 +50,7 @@ function editBetween(source: string, nextSource: string): TextEdit {
   };
 }
 
-const parser = createParser({
+const parser = createDocumentParser({
   features: {
     footnote: true,
     frontmatter: true,

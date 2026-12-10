@@ -2,12 +2,12 @@
 // (edit batches, tree identity, position shifting, line endings, locator bounds, streaming).
 // Feature-specific syntax transitions under edits belong in test/features/<feature>.test.ts.
 import { describe, expect, it } from "vitest";
-import { createParser } from "../packages/satorigear/src/index.ts";
+import { createDocumentParser } from "../packages/satorigear/src/index.ts";
 
-const parser = createParser();
-const footnoteParser = createParser({ features: { footnote: true } });
-const mathParser = createParser({ features: { math: true } });
-const streamParser = createParser({
+const parser = createDocumentParser();
+const footnoteParser = createDocumentParser({ features: { footnote: true } });
+const mathParser = createDocumentParser({ features: { math: true } });
+const streamParser = createDocumentParser({
   features: {
     footnote: true,
     frontmatter: true,
