@@ -202,7 +202,7 @@ describe("markdown document", () => {
     }
   });
 
-  it("updates positions when edits join and split CRLF", () => {
+  it("updates positions when edits alter line breaks or leading whitespace", () => {
     const joined = parser.createDocument("one\rrest\n\nlast\n");
     joined.edit([{ start: 4, end: 4, text: "\n" }]);
     expect(joined.tree).toEqual(parser.parse(joined.source));
@@ -217,6 +217,14 @@ describe("markdown document", () => {
     boundary.edit([{ start: 1, end: 1, text: "\n" }]);
     expect(boundary.tree).toEqual(parser.parse(boundary.source));
     expect(boundary.tree.children[0].position?.start.line).toBe(2);
+
+    const leadingNewline = parser.createDocument("\na");
+    leadingNewline.edit([{ start: 0, end: 1, text: " " }]);
+    expect(leadingNewline.tree).toEqual(parser.parse(leadingNewline.source));
+
+    const crlfGap = parser.createDocument("a\r\n\r\nb");
+    crlfGap.edit([{ start: 4, end: 5, text: " " }]);
+    expect(crlfGap.tree).toEqual(parser.parse(crlfGap.source));
   });
 
   it.each([

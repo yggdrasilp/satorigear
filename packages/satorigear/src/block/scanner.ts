@@ -14,7 +14,6 @@ export interface BlockScanChange {
   offsetDelta: number;
   oldRecordEnd: number;
   oldRecordStart: number;
-  stableBlockCount: number;
   tokenChange: BlockTokenChange;
 }
 
@@ -164,57 +163,57 @@ export class BlockScanner {
       records: new BlockRecords(),
     };
     BlockScanner.#replacement = void 0;
-    const lookaheadEnd = stableBlockCount > 0 ? records.dependencyEnd(stableBlockCount - 1) : 0;
-    let oldRecordEnd = recordCount;
-    let candidate = stableBlockCount;
-    replacement.records.length = 0;
-    this.#lookaheadEnd = lookaheadEnd;
-    this.#scan(nextSource, lines, replacement.tokens, replacement.records, scanLineStart, oldTokenStart, (start) => {
-      if (start < changedSpan.end) {
-        return false;
-      }
-      const oldStart = start - offsetDelta;
-      // Moving a block across offset zero can change frontmatter recognition.
-      if (offsetDelta && (start === 0 || oldStart === 0) && this.builds[BlockKind.Frontmatter]) {
-        return false;
-      }
-      while (candidate < recordCount && records.start(candidate) < oldStart) {
-        candidate++;
-      }
-      if (candidate >= recordCount || records.start(candidate) !== oldStart) {
-        return false;
-      }
-      oldRecordEnd = candidate;
-      return true;
-    });
+    try {
+      const lookaheadEnd = stableBlockCount > 0 ? records.dependencyEnd(stableBlockCount - 1) : 0;
+      let oldRecordEnd = recordCount;
+      let candidate = stableBlockCount;
+      replacement.records.length = 0;
+      this.#lookaheadEnd = lookaheadEnd;
+      this.#scan(nextSource, lines, replacement.tokens, replacement.records, scanLineStart, oldTokenStart, (start) => {
+        if (start < changedSpan.end) {
+          return false;
+        }
+        const oldStart = start - offsetDelta;
+        // Moving a block across offset zero can change frontmatter recognition.
+        if (offsetDelta && (start === 0 || oldStart === 0) && this.builds[BlockKind.Frontmatter]) {
+          return false;
+        }
+        while (candidate < recordCount && records.start(candidate) < oldStart) {
+          candidate++;
+        }
+        if (candidate >= recordCount || records.start(candidate) !== oldStart) {
+          return false;
+        }
+        oldRecordEnd = candidate;
+        return true;
+      });
 
-    // 3. Replace the rescanned token window, then map the narrowed token damage to record ranges.
-    const tokenChange = this.tokens.replace(
-      oldTokenStart,
-      records.tokenStart(oldRecordEnd),
-      replacement.tokens,
-      changedSpan.start,
-      oldChangedEnd,
-      offsetDelta,
-    );
-    const tokenDelta = tokenChange.newEnd - tokenChange.oldEnd;
-    // Record boundaries remain in old coordinates until suffix shifting below.
-    let oldRecordStart = stableBlockCount;
-    while (oldRecordStart < recordCount && records.tokenStart(oldRecordStart + 1) <= tokenChange.oldStart) {
-      oldRecordStart++;
+      // 3. Replace the rescanned token window, then map the narrowed token damage to record ranges.
+      const tokenChange = this.tokens.replace(
+        oldTokenStart,
+        records.tokenStart(oldRecordEnd),
+        replacement.tokens,
+        changedSpan.start,
+        oldChangedEnd,
+        offsetDelta,
+      );
+      const tokenDelta = tokenChange.newEnd - tokenChange.oldEnd;
+      // Record boundaries remain in old coordinates until suffix shifting below.
+      const oldRecordStart = records.indexAt(tokenChange.oldStart);
+      const newRecordEnd = records.replace(stableBlockCount, oldRecordEnd, replacement.records, offsetDelta, tokenDelta);
+
+      return {
+        newRecordEnd,
+        offsetDelta,
+        oldRecordEnd,
+        oldRecordStart,
+        tokenChange,
+      };
     }
-    const newRecordEnd = records.replace(stableBlockCount, oldRecordEnd, replacement.records, offsetDelta, tokenDelta);
-    replacement.tokens.reset();
-    BlockScanner.#replacement = replacement;
-
-    return {
-      newRecordEnd,
-      offsetDelta,
-      oldRecordEnd,
-      oldRecordStart,
-      stableBlockCount,
-      tokenChange,
-    };
+    finally {
+      replacement.tokens.reset();
+      BlockScanner.#replacement = replacement;
+    }
   }
 
   #scan(

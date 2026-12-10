@@ -111,13 +111,11 @@ export class DocumentImpl implements Document {
     const records = this.#blockScanner.records;
     const root = this.#tree;
     const children = root.children;
-    let rebuildStart = change?.stableBlockCount ?? 0;
-    // A rescanned prefix with identical tokens can keep its tree when its source
-    // and lookahead both end before the edit. Later offsets may have new line numbers.
-    const matchedEnd = change?.oldRecordStart ?? 0;
-    while (rebuildStart < matchedEnd && records.dependencyEnd(rebuildStart) < damageStart) {
-      rebuildStart++;
-    }
+    // A rescanned prefix with identical tokens can keep its tree only when its source
+    // and lookahead both end before the edit; later offsets may shift line or column.
+    const rebuildStart = change
+      ? Math.min(change.oldRecordStart, records.findAffected(damageStart))
+      : 0;
     const firstChild = Math.min(rebuildStart, invalidatedBlocks[0] ?? rebuildStart);
     const startLine = children[firstChild - 1]?.position?.end.line ?? 1;
     const locator = this.#blockScanner.locator(startLine - 1);

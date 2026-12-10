@@ -202,13 +202,13 @@ export class BlockTokenStream implements DefinitionLookup {
       oldStart,
     };
 
-    // 2. Replace packed fields in place, keeping prefix tokens strictly before the edit intact
+    // 2. Replace packed fields in place, keeping prefix tokens ending at or before the edit intact
     // so retained subtrees and token metadata keep sharing the same DirectNode instances.
     let preservedPrefix = 0;
     while (
       preservedPrefix < stablePrefixLength &&
       this.nodeLength(start + preservedPrefix) === replacement.nodeLength(preservedPrefix) &&
-      this.end(start + preservedPrefix) < damageStart
+      this.end(start + preservedPrefix) <= damageStart
     ) {
       preservedPrefix++;
     }
