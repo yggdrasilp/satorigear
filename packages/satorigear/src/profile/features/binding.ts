@@ -21,25 +21,26 @@ export const feature: SyntaxFeature = {
           if (source.charCodeAt(start + 1) !== Character.LeftCurlyBracket) {
             return -1;
           }
-          const close = source.indexOf("}}", start + 2);
-          if (close < 0) {
-            return -1;
-          }
-          const valueStart = findPatternEnd(source, start + 2, leadingWhitespace);
-          let valueEnd = close;
-          for (let offset = valueStart; offset + 1 < close; offset++) {
-            if (
-              source.charCodeAt(offset) === Character.VerticalLine &&
-              source.charCodeAt(offset + 1) === Character.VerticalLine
-            ) {
-              valueEnd = offset;
-              break;
+          let separator = -1;
+          for (let offset = start + 2; offset + 1 < source.length; offset++) {
+            const code = source.charCodeAt(offset);
+            if (source.charCodeAt(offset + 1) !== code) {
+              continue;
+            }
+            if (code === Character.RightCurlyBracket) {
+              const valueEnd = separator < 0 ? offset : separator;
+              return findPatternEnd(source, start + 2, leadingWhitespace) < valueEnd
+                ? appendInlineToken(tokens, InlineKind.Binding, start, offset + 2, valueEnd)
+                : -1;
+            }
+            if (code === Character.LeftCurlyBracket) {
+              return -1;
+            }
+            if (code === Character.VerticalLine && separator < 0) {
+              separator = offset;
             }
           }
-          if (valueStart >= valueEnd) {
-            return -1;
-          }
-          return appendInlineToken(tokens, InlineKind.Binding, start, close + 2, valueEnd);
+          return -1;
         },
       },
     ],
