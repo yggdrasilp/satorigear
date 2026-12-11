@@ -13,7 +13,7 @@ export interface BlockScanChange {
   newRecordEnd: number;
   offsetDelta: number;
   oldRecordEnd: number;
-  oldRecordStart: number;
+  rebuildStart: number;
   tokenChange: BlockTokenChange;
 }
 
@@ -215,7 +215,8 @@ export class BlockScanner {
         newRecordEnd: newRecordEnd - stableSuffix,
         offsetDelta,
         oldRecordEnd: oldRecordEnd - stableSuffix,
-        oldRecordStart,
+        // A matching prefix block can still have looked ahead into the edit.
+        rebuildStart: Math.min(oldRecordStart, records.findAffected(changedSpan.start + 1)),
         tokenChange,
       };
     }

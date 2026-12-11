@@ -101,7 +101,7 @@ export class DocumentImpl implements Document {
 
     return {
       changedSpan: sourceChange.changedSpan,
-      blockChange: this.#updateTree(invalidatedBlocks, scannedChange, sourceChange.changedSpan.start),
+      blockChange: this.#updateTree(invalidatedBlocks, scannedChange),
     };
   }
 
@@ -130,20 +130,13 @@ export class DocumentImpl implements Document {
     };
   }
 
-  #updateTree(
-    invalidatedBlocks: readonly number[],
-    change?: BlockScanChange,
-    damageStart = 0,
-  ): BlockChange {
+  #updateTree(invalidatedBlocks: readonly number[], change?: BlockScanChange): BlockChange {
     const records = this.#blockScanner.records;
     const root = this.#tree;
     const children = root.children;
 
     // 1. Compute rebuild bounds and seed the locator at the earliest touched block.
-    // A rescanned prefix keeps its tree only when its source and lookahead end before the edit.
-    const rebuildStart = change
-      ? Math.min(change.oldRecordStart, records.findAffected(damageStart + 1))
-      : 0;
+    const rebuildStart = change?.rebuildStart ?? 0;
     const firstChild = Math.min(rebuildStart, invalidatedBlocks[0] ?? rebuildStart);
     const startLine = children[firstChild - 1]?.position?.end.line ?? 1;
     const locator = this.#blockScanner.locator(startLine - 1);
@@ -161,18 +154,12 @@ export class DocumentImpl implements Document {
     // 2. Shift surviving suffix children, then rebuild prefix invalidations and the edited range.
     shiftTail(children, oldRebuildEnd, newRebuildEnd);
     let invalidatedIndex = 0;
-    let skippedOverlap = false;
     while (
       invalidatedIndex < invalidatedBlocks.length &&
-      invalidatedBlocks[invalidatedIndex] < newRebuildEnd
+      invalidatedBlocks[invalidatedIndex] < rebuildStart
     ) {
       const index = invalidatedBlocks[invalidatedIndex++];
-      if (index < rebuildStart) {
-        children[index] = buildBlockNode(records.tokenStart(index), context);
-      }
-      else {
-        skippedOverlap = true;
-      }
+      children[index] = buildBlockNode(records.tokenStart(index), context);
     }
     for (let index = rebuildStart; index < newRebuildEnd; index++) {
       children[index] = buildBlockNode(records.tokenStart(index), context);
@@ -210,9 +197,7 @@ export class DocumentImpl implements Document {
       start: rebuildStart,
       removed: oldRebuildEnd - rebuildStart,
       inserted: newRebuildEnd - rebuildStart,
-      updated: skippedOverlap
-        ? invalidatedBlocks.filter((index) => index < rebuildStart || index >= newRebuildEnd)
-        : invalidatedBlocks,
+      updated: invalidatedBlocks,
     };
   }
 }

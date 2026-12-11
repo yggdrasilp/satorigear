@@ -139,7 +139,7 @@ export class InlineRegionState implements DefinitionLookup {
     const structure = this.#structure;
     const tokens = structure.tokens;
     const regions = this.#regions.entries;
-    const oldRecordStart = change?.oldRecordStart ?? 0;
+    const rebuildStart = change?.rebuildStart ?? 0;
     const newRecordEnd = change?.newRecordEnd ?? structure.records.length;
     const offsetDelta = change?.offsetDelta ?? 0;
     const tokenChange = change?.tokenChange;
@@ -241,7 +241,7 @@ export class InlineRegionState implements DefinitionLookup {
           this.#resolve(region, region.rawTokens);
           if (!wasWildcard || region.depends(definitionMembershipChanges)) {
             const blockIndex = records.indexAt(region.tokenStart);
-            if (blockIndex < oldRecordStart || blockIndex >= newRecordEnd) {
+            if (blockIndex < rebuildStart || blockIndex >= newRecordEnd) {
               invalidatedBlocks ??= new Set();
               invalidatedBlocks.add(blockIndex);
             }
