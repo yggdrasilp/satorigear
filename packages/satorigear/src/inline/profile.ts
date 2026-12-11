@@ -61,7 +61,9 @@ export function createInlineProfile(
       scanRules.push(...inline.scans);
     }
     if (inline?.delimiters) {
-      delimiters.push(...inline.delimiters);
+      for (const config of inline.delimiters) {
+        delimiters[config.token] = config;
+      }
     }
     const build = inline?.builds;
     if (!build) {

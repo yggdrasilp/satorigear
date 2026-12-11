@@ -1,5 +1,6 @@
 import { Character } from "../../constants/character.ts";
 import { InlineKind } from "../../constants/inline.ts";
+import { DelimiterPairing } from "../../inline/delimiter.ts";
 import { findMarkerRunEnd, type InlineScanRule } from "../../inline/tokenizer.ts";
 import { appendInlineToken } from "../../inline/tokens.ts";
 import type { InlineBuildRule } from "../../inline/profile.ts";
@@ -33,14 +34,15 @@ const emphasis = {
         token: InlineKind.AsteriskRun,
         single: InlineKind.EmphasisOpen,
         double: InlineKind.StrongOpen,
-        pairing: { kind: "partial", ruleOfThree: true },
+        allowIntraword: true,
+        pairing: DelimiterPairing.RuleOfThree,
       },
       {
         token: InlineKind.UnderscoreRun,
         single: InlineKind.EmphasisOpen,
         double: InlineKind.StrongOpen,
-        pairing: { kind: "partial", ruleOfThree: true },
         allowIntraword: false,
+        pairing: DelimiterPairing.RuleOfThree,
       },
     ],
     builds: [
@@ -71,7 +73,8 @@ export function feature(options?: boolean | StrikethroughOptions): SyntaxFeature
         token: InlineKind.TildeRun,
         single: options === true || options.singleTilde !== false ? InlineKind.DeleteOpen : void 0,
         double: InlineKind.DeleteOpen,
-        pairing: { kind: "whole" },
+        allowIntraword: true,
+        pairing: DelimiterPairing.Whole,
       }],
     },
   };

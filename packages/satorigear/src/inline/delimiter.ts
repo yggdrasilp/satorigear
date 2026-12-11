@@ -12,36 +12,32 @@ import {
 } from "./tokens.ts";
 import type { SourceSpan } from "../source-view.ts";
 
+export const enum DelimiterPairing {
+  Partial,
+  RuleOfThree,
+  Whole,
+}
+
 interface BaseDelimiterConfig {
   token: InlineKind;
   double?: InlineKind;
-  allowIntraword?: boolean;
+  allowIntraword: boolean;
 }
 
 export type DelimiterConfig = BaseDelimiterConfig & (
   | {
     single: InlineKind;
-    pairing: { kind: "partial"; ruleOfThree?: boolean };
+    pairing: DelimiterPairing.Partial | DelimiterPairing.RuleOfThree;
   }
   | {
     single?: InlineKind;
-    pairing: { kind: "whole" };
+    pairing: DelimiterPairing.Whole;
   }
 );
 
-export interface ResolvedDelimiterConfig {
-  single?: InlineKind;
-  double?: InlineKind;
-  allowIntraword: boolean;
-  matchWholeRun: boolean;
-  ruleOfThree: boolean;
-  cjk: boolean;
-  bottomSlotBase: number;
-}
-
 interface DelimiterRun {
   tokenIndex: number;
-  config: ResolvedDelimiterConfig;
+  config: DelimiterConfig;
   start: number;
   remaining: number;
   lengthMod3: number;
@@ -56,10 +52,10 @@ interface DelimiterReplacement extends SourceSpan {
 const delimiterPunctuationMask = BoundaryFlag.Punctuation | BoundaryFlag.Symbol;
 
 function canPair(opener: DelimiterRun, closer: DelimiterRun): boolean {
-  if (closer.config.matchWholeRun) {
+  if (closer.config.pairing === DelimiterPairing.Whole) {
     return opener.remaining === closer.remaining;
   }
-  if (closer.config.ruleOfThree && (opener.canClose || closer.canOpen)) {
+  if (closer.config.pairing === DelimiterPairing.RuleOfThree && (opener.canClose || closer.canOpen)) {
     // Modulo 1 and 2 are the only pair whose sum is divisible by 3 without both being multiples of 3.
     return opener.lengthMod3 + closer.lengthMod3 !== 3;
   }
@@ -70,15 +66,19 @@ export class DelimiterStack {
   #replacements?: DelimiterReplacement[][];
   readonly #runs: DelimiterRun[] = [];
 
-  add(source: string, tokens: InlineTokenStream, tokenIndex: number, config: ResolvedDelimiterConfig): void {
+  add(source: string, tokens: InlineTokenStream, tokenIndex: number, config: DelimiterConfig, cjk: boolean): void {
     const offset = inlineTokenStart(tokens, tokenIndex);
     const end = inlineTokenEnd(tokens, tokenIndex);
     const length = end - offset;
-    if (config.matchWholeRun && (length > 2 || !(length === 1 ? config.single : config.double))) {
+    if (
+      config.pairing === DelimiterPairing.Whole && (
+        length > 2 || !(length === 1 ? config.single : config.double)
+      )
+    ) {
       return;
     }
-    const before = boundaryBefore(source, offset, config.cjk);
-    const after = boundaryAfter(source, end, config.cjk);
+    const before = boundaryBefore(source, offset, cjk);
+    const after = boundaryAfter(source, end, cjk);
     const beforeSpace = (before & BoundaryFlag.Whitespace) !== 0;
     const afterSpace = (after & BoundaryFlag.Whitespace) !== 0;
     let canOpen: boolean;
@@ -95,7 +95,7 @@ export class DelimiterStack {
         canClose = afterPunctuation;
       }
       else {
-        const adjacentCJK = config.cjk && (
+        const adjacentCJK = cjk && (
           before & (BoundaryFlag.CJK | BoundaryFlag.IdeoVs) | after & BoundaryFlag.CJK
         ) !== 0;
         canOpen = !afterPunctuation || beforePunctuation || adjacentCJK;
@@ -140,7 +140,7 @@ export class DelimiterStack {
         continue;
       }
       // Each config owns two groups of three remainder classes; canOpen selects the second group.
-      const bottomSlot = closer.config.bottomSlotBase + (closer.canOpen ? 3 : 0) + closer.lengthMod3;
+      const bottomSlot = closer.config.token * 6 + (closer.canOpen ? 3 : 0) + closer.lengthMod3;
       // Keep failure bounds in token order because stack slots can be reused.
       const bottom = openersBottom?.[bottomSlot] ?? 0;
       while (closer.remaining) {
@@ -246,21 +246,4 @@ export function emitResolvedTokens(
   }
   result.length = write;
   return result;
-}
-
-export function resolveDelimiterConfigs(configs: DelimiterConfig[], cjk: boolean): readonly ResolvedDelimiterConfig[] {
-  const delimiters: ResolvedDelimiterConfig[] = [];
-  for (let i = 0; i < configs.length; i++) {
-    const config = configs[i];
-    delimiters[config.token] = {
-      single: config.single,
-      double: config.double,
-      allowIntraword: config.allowIntraword !== false,
-      matchWholeRun: config.pairing.kind === "whole",
-      ruleOfThree: config.pairing.kind === "partial" && Boolean(config.pairing.ruleOfThree),
-      cjk,
-      bottomSlotBase: i * 6,
-    };
-  }
-  return delimiters;
 }

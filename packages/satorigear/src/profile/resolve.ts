@@ -1,6 +1,6 @@
 import { Character } from "../constants/character.ts";
 import { InlineKind, InlineRole } from "../constants/inline.ts";
-import { type DelimiterConfig, DelimiterStack, emitResolvedTokens, type ResolvedDelimiterConfig, resolveDelimiterConfigs } from "../inline/delimiter.ts";
+import { type DelimiterConfig, DelimiterStack, emitResolvedTokens } from "../inline/delimiter.ts";
 import {
   inlineTokenCount,
   inlineTokenData,
@@ -201,7 +201,7 @@ function resolvePairs(
   tokens: number[],
   definitions: DefinitionLookup,
   options: InlineResolverOptions,
-  delimiters: readonly ResolvedDelimiterConfig[],
+  delimiters: readonly DelimiterConfig[],
   start: number,
 ): InlineTokenStream {
   // This suffix is owned by resolution. The lexer stream retained for edits stays reusable.
@@ -241,7 +241,7 @@ function resolvePairs(
     const delimiter = delimiters[kind];
     if (delimiter) {
       scopes ??= new DelimiterStack();
-      scopes.add(source, tokens, index, delimiter);
+      scopes.add(source, tokens, index, delimiter, options.cjk);
       continue;
     }
 
@@ -338,9 +338,8 @@ function resolvePairs(
 
 export function createInlineResolver(
   options: InlineResolverOptions,
-  delimiterConfigs: DelimiterConfig[],
+  delimiters: readonly DelimiterConfig[],
 ): InlineResolver {
-  const delimiters = resolveDelimiterConfigs(delimiterConfigs, options.cjk);
   return (source, tokens, definitions, consume) => {
     let start = 0;
     let resolved = consume ? tokens as number[] : void 0;
