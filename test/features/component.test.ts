@@ -530,6 +530,14 @@ End
         { type: "text", value: "{.mark}" },
       ],
     });
+    expect(componentParser.parse("[[label]{.mark}](/url)\n").children[0]).toMatchObject({
+      type: "paragraph",
+      children: [{
+        type: "link",
+        url: "/url",
+        children: [{ type: "text", value: "[label]{.mark}" }],
+      }],
+    });
     expect(componentParser.parse("::Card{tone=info}\n#header{.wide}\nbody\n::\n").children[0]).toMatchObject({
       type: "blockComponent",
       name: "card",

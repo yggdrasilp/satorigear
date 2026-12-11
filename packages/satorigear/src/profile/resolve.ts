@@ -11,7 +11,6 @@ import {
   type InlineTokenStream,
 } from "../inline/tokens.ts";
 import { emptyArray } from "../primitives.ts";
-import { attributesEnd } from "./features/attributes/shared.ts";
 import { resolveAutolinkLiterals } from "./features/autolink.ts";
 import { footnoteDefinitionHead, footnoteLabelEnd } from "./features/footnote.ts";
 import { normalizeIdentifier, referenceIdentifier } from "./utils.ts";
@@ -94,6 +93,7 @@ function componentOpening(
   tokens: InlineTokenStream,
   open: number,
   close: number,
+  end: number,
   insideLink: boolean,
 ): InlineKind {
   if (opensComponentLabel(tokens, open)) {
@@ -105,7 +105,13 @@ function componentOpening(
     return InlineKind.None;
   }
   // A link label keeps attributed spans. Bare brackets follow ordinary link resolution.
-  if (insideLink && (trailing !== Character.LeftCurlyBracket || attributesEnd(source, suffix) === void 0)) {
+  if (
+    insideLink && (
+      close + 1 >= end ||
+      inlineTokenKind(tokens, close + 1) !== InlineKind.Attributes ||
+      inlineTokenStart(tokens, close + 1) !== suffix
+    )
+  ) {
     return InlineKind.None;
   }
   return InlineKind.InlineSpanOpen;
@@ -260,7 +266,7 @@ function resolvePairs(
         }
       }
       if (component) {
-        const opening = componentOpening(source, tokens, index, close, insideLink);
+        const opening = componentOpening(source, tokens, index, close, end, insideLink);
         if (opening !== InlineKind.None) {
           tokens[field | InlineTokenField.Kind] = opening;
           if (insideLink) {
