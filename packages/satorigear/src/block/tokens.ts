@@ -17,7 +17,6 @@ const enum BlockTokenCapacity {
 interface BlockTokenMeta {
   node?: DirectNode["node"];
   definitionKey?: string;
-  value?: unknown;
 }
 
 export interface BlockTokenChange {
@@ -108,7 +107,6 @@ export class BlockTokenStream implements DefinitionLookup {
         tokenStart: field / BlockTokenField.Stride,
         node: meta.node,
         definitionKey: meta.definitionKey,
-        value: meta.value,
       });
       const definitionKey = meta.definitionKey;
       if (definitionKey !== void 0) {
@@ -302,23 +300,14 @@ export class BlockTokenStream implements DefinitionLookup {
   ): boolean {
     const start = this.start(index);
     const end = this.end(index);
-    const nextStart = next.start(nextIndex);
-    const nextEnd = next.end(nextIndex);
     if (
       this.kind(index) !== next.kind(nextIndex) ||
-      start + delta !== nextStart ||
-      end + delta !== nextEnd
+      start + delta !== next.start(nextIndex) ||
+      end + delta !== next.end(nextIndex)
     ) {
       return false;
     }
-    const metadata = this.#meta.at(index);
-    const nextMetadata = next.#meta.at(nextIndex);
-    if (
-      metadata !== nextMetadata && (
-        metadata?.definitionKey !== nextMetadata?.definitionKey ||
-        metadata?.value !== nextMetadata?.value
-      )
-    ) {
+    if (this.#meta.at(index)?.definitionKey !== next.#meta.at(nextIndex)?.definitionKey) {
       return false;
     }
     return start === end || end <= damageStart || start >= damageEnd;
@@ -350,10 +339,6 @@ export class BlockTokenStream implements DefinitionLookup {
 
   node(index: number): DirectNode["node"] | undefined {
     return this.#meta.at(index)?.node;
-  }
-
-  value<T>(index: number): T | undefined {
-    return this.#meta.at(index)?.value as T | undefined;
   }
 
   addDefinition(key: string): void {

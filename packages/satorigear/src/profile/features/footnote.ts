@@ -66,7 +66,7 @@ export const feature: SyntaxFeature = {
           const label = context.source.slice(tokens.start(tokenStart) + 2, tokens.end(tokenStart) - 2);
           return {
             type: "footnoteDefinition",
-            identifier: tokens.value<string>(tokenStart)!,
+            identifier: normalizeIdentifier(label),
             label: decodeString(label),
             children,
             position: {
@@ -133,7 +133,6 @@ export const feature: SyntaxFeature = {
             markerEnd,
             {
               definitionKey: footnoteDefinitionHead + identifier,
-              value: identifier,
             },
           );
           context.scanBlockLines(source, definitionLines, tokens);

@@ -174,8 +174,8 @@ export class BlockScanner {
           return false;
         }
         const oldStart = start - offsetDelta;
-        // Moving a block across offset zero can change frontmatter recognition.
-        if (offsetDelta && (start === 0 || oldStart === 0) && this.builds[BlockKind.Frontmatter]) {
+        // Moving a block across offset zero can change start-anchored block recognition.
+        if (offsetDelta && (start === 0 || oldStart === 0)) {
           return false;
         }
         while (candidate < recordCount && records.start(candidate) < oldStart) {
@@ -200,12 +200,21 @@ export class BlockScanner {
       const tokenDelta = tokenChange.newEnd - tokenChange.oldEnd;
       // Record boundaries remain in old coordinates until suffix shifting below.
       const oldRecordStart = records.indexAt(tokenChange.oldStart);
+      const changedOldEnd = tokenChange.oldEnd > records.tokenStart(oldRecordStart)
+        ? records.indexAt(tokenChange.oldEnd - 1) + 1
+        : oldRecordStart;
+      let stableSuffix = oldRecordEnd - changedOldEnd;
+      const suffixOldStart = stableSuffix > 0 ? records.start(changedOldEnd) : -1;
       const newRecordEnd = records.replace(stableBlockCount, oldRecordEnd, replacement.records, offsetDelta, tokenDelta);
+      // A block whose leading whitespace was edited keeps its tokens but shifts columns on its first line.
+      if (stableSuffix > 0 && suffixOldStart + offsetDelta !== records.start(newRecordEnd - stableSuffix)) {
+        stableSuffix--;
+      }
 
       return {
-        newRecordEnd,
+        newRecordEnd: newRecordEnd - stableSuffix,
         offsetDelta,
-        oldRecordEnd,
+        oldRecordEnd: oldRecordEnd - stableSuffix,
         oldRecordStart,
         tokenChange,
       };

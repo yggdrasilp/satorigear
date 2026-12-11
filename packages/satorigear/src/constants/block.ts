@@ -45,8 +45,6 @@ export const enum BlockKind {
   BlockComponentSlotClose,
 
   DirectNode = BlockRole.Leaf,
-  Frontmatter,
-  BlockComponentYamlProps,
   TableAlignNone,
   TableAlignLeft,
   TableAlignRight,

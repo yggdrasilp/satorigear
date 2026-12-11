@@ -11,7 +11,7 @@ import { type BlockNodeBuilder, buildBlockChildren } from "../../../fragment/blo
 import { buildInlineFragment } from "../../../fragment/inline.ts";
 import { attributesEnd, parseAttributes } from "../attributes/shared.ts";
 import { codeFenceClosingLine } from "../code.ts";
-import { appendYamlBlock, buildYamlBlock } from "../frontmatter.ts";
+import { createYamlNode } from "../frontmatter.ts";
 import { componentNameEnd, normalizeComponentName } from "./shared.ts";
 import type { BlockFeature } from "../../../block/profile.ts";
 import type { BlockScanContext } from "../../../block/scanner.ts";
@@ -165,7 +165,9 @@ function emitComponentBody(
 ): void {
   let segmentStart = yamlPropsEnd(source, lines, start, end);
   if (segmentStart > start) {
-    appendYamlBlock(source, lines, tokens, BlockKind.BlockComponentYamlProps, start, segmentStart);
+    tokens.push(BlockKind.DirectNode, lines.start(start), lines.end(segmentStart - 1), {
+      node: createYamlNode(source, lines, start, segmentStart),
+    });
   }
   let inSlot = false;
   for (let index = segmentStart; index < end; index++) {
@@ -232,12 +234,6 @@ export const blockBuilds: BlockFeature["builds"] = [
   {
     token: BlockKind.BlockComponentLabelOpen,
     build: buildBlockLabel,
-  },
-  {
-    // The YAML props fence becomes a child yaml node, matching frontmatter's shape;
-    // interpreting the mapping itself is the consumer's job.
-    token: BlockKind.BlockComponentYamlProps,
-    build: buildYamlBlock,
   },
   {
     token: [

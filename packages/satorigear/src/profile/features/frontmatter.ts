@@ -1,8 +1,5 @@
 import type { Yaml } from "mdast";
 import { type BlockLines, trimLineWhitespaceStart } from "../../block/lines.ts";
-import { BlockKind } from "../../constants/block.ts";
-import type { BlockTokenStream } from "../../block/tokens.ts";
-import type { BlockNodeBuilder } from "../../fragment/block.ts";
 import type { SyntaxFeature } from "../types.ts";
 
 export type FrontmatterMarker = "+" | "-";
@@ -24,43 +21,18 @@ function frontmatterFenceAt(source: string, lines: BlockLines, index: number, ma
   return trimLineWhitespaceStart(source, start + 3, end) === end;
 }
 
-export function appendYamlBlock(
-  source: string,
-  lines: BlockLines,
-  tokens: BlockTokenStream,
-  kind: BlockKind,
-  start: number,
-  end: number,
-): void {
-  tokens.push(
-    kind,
-    lines.start(start),
-    lines.end(end - 1),
-    {
-      value: lines.text(source, start + 1, end - 1),
-    },
-  );
-}
-
-export const buildYamlBlock: BlockNodeBuilder<Yaml> = (tokenStart, context) => {
-  const tokens = context.structure.tokens;
+export function createYamlNode(source: string, lines: BlockLines, start: number, end: number): Yaml {
   return {
     type: "yaml",
-    value: tokens.value<string>(tokenStart)!,
-    position: context.locator.positionAt(tokens.start(tokenStart), tokens.end(tokenStart)),
+    value: lines.text(source, start + 1, end - 1),
+    position: void 0,
   };
-};
+}
 
 export function feature(marker: FrontmatterMarker): SyntaxFeature {
   const code = marker.charCodeAt(0);
   return {
     block: {
-      builds: [
-        {
-          token: BlockKind.Frontmatter,
-          build: buildYamlBlock,
-        },
-      ],
       starts: [
         {
           codes: [code],
@@ -70,8 +42,12 @@ export function feature(marker: FrontmatterMarker): SyntaxFeature {
             }
             for (let end = start + 1; end < lines.length; end++) {
               if (frontmatterFenceAt(source, lines, end, code)) {
-                appendYamlBlock(source, lines, tokens, BlockKind.Frontmatter, start, end + 1);
-                return end + 1;
+                return {
+                  node: createYamlNode(source, lines, start, end + 1),
+                  nextLine: end + 1,
+                  start: lines.start(start),
+                  end: lines.end(end),
+                };
               }
             }
             // A closing fence appended after this failed probe can reinterpret the document from offset 0.
