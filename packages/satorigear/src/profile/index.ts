@@ -1,5 +1,5 @@
-import { type BlockFeature, createBlockProfile } from "../block/profile.ts";
-import { createInlineProfile, type InlineFeature } from "../inline/profile.ts";
+import { createBlockProfile } from "../block/profile.ts";
+import { createInlineProfile } from "../inline/profile.ts";
 import { feature as featureAttributes } from "./features/attributes/index.ts";
 import { feature as featureAutolink } from "./features/autolink.ts";
 import { feature as featureBinding } from "./features/binding.ts";
@@ -133,20 +133,9 @@ export function createProfile(options: FeatureOptions = {}): SyntaxProfile {
   // Register generic link definitions after feature-specific `[` definitions such as footnotes.
   features.push(featureReference);
 
-  const blockFeatures: BlockFeature[] = [];
-  const inlineFeatures: InlineFeature[] = [];
-  for (const feature of features) {
-    if (feature.block) {
-      blockFeatures.push(feature.block);
-    }
-    if (feature.inline) {
-      inlineFeatures.push(feature.inline);
-    }
-  }
-
   return {
-    block: createBlockProfile(blockFeatures),
-    inline: createInlineProfile(inlineFeatures, {
+    block: createBlockProfile(features),
+    inline: createInlineProfile(features, {
       breaks: options.breaks === true,
       cjk: options.cjk === true,
       component: options.component === true,

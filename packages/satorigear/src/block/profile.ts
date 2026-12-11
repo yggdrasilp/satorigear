@@ -1,6 +1,7 @@
 import type { TopLevelContent } from "mdast";
 import { BlockKind } from "../constants/block.ts";
 import type { BlockNodeBuilder } from "../fragment/block.ts";
+import type { SyntaxFeature } from "../profile/types.ts";
 import type { SourceSpan } from "../source-view.ts";
 import type { BlockLines } from "./lines.ts";
 import type { BlockScanContext } from "./scanner.ts";
@@ -93,7 +94,7 @@ function prependInterrupt(interrupt: BlockInterrupt, next: BlockInterrupt | unde
     : interrupt;
 }
 
-export function createBlockProfile(features: readonly BlockFeature[]): BlockProfile {
+export function createBlockProfile(features: readonly SyntaxFeature[]): BlockProfile {
   const builds: (BlockNodeBuilder | undefined)[] = [];
   const decorators: BlockDecoratorRegistration[] = [];
   let fallback: BlockStart | undefined;
@@ -108,9 +109,9 @@ export function createBlockProfile(features: readonly BlockFeature[]): BlockProf
     return node;
   };
 
-  for (const feature of features) {
-    if (feature.builds) {
-      for (const registration of feature.builds) {
+  for (const { block } of features) {
+    if (block?.builds) {
+      for (const registration of block.builds) {
         const token = registration.token;
         const tokens = typeof token === "number" ? [token] : token;
         for (const token of tokens) {
@@ -118,20 +119,20 @@ export function createBlockProfile(features: readonly BlockFeature[]): BlockProf
         }
       }
     }
-    if (feature.decorators) {
-      decorators.push(...feature.decorators);
+    if (block?.decorators) {
+      decorators.push(...block.decorators);
     }
   }
 
   // Prepending in reverse registration order preserves rule priority.
   for (let i = features.length - 1; i >= 0; i--) {
-    const feature = features[i];
-    if (feature.fallbacks) {
+    const feature = features[i].block;
+    if (feature?.fallbacks) {
       for (let i = feature.fallbacks.length - 1; i >= 0; i--) {
         fallback = prependStart(feature.fallbacks[i], fallback);
       }
     }
-    if (feature.starts) {
+    if (feature?.starts) {
       for (let j = feature.starts.length - 1; j >= 0; j--) {
         const registration = feature.starts[j];
         for (const code of registration.codes) {

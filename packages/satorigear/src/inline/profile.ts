@@ -8,6 +8,7 @@ import type {
   InlineTextBuilder,
   InlineTokenDecorator,
 } from "../fragment/inline.ts";
+import type { SyntaxFeature } from "../profile/types.ts";
 import type { DelimiterConfig } from "./delimiter.ts";
 
 export type InlineBuildRule =
@@ -48,21 +49,21 @@ export interface InlineProfile {
 }
 
 export function createInlineProfile(
-  features: readonly InlineFeature[],
+  features: readonly SyntaxFeature[],
   resolverOptions: InlineResolverOptions,
 ): InlineProfile {
   const builds: (InlineBuilder | undefined)[] = [];
   const delimiters: DelimiterConfig[] = [];
   const scanRules: InlineScanRule[] = [];
 
-  for (const feature of features) {
-    if (feature.scans) {
-      scanRules.push(...feature.scans);
+  for (const { inline } of features) {
+    if (inline?.scans) {
+      scanRules.push(...inline.scans);
     }
-    if (feature.delimiters) {
-      delimiters.push(...feature.delimiters);
+    if (inline?.delimiters) {
+      delimiters.push(...inline.delimiters);
     }
-    const build = feature.builds;
+    const build = inline?.builds;
     if (!build) {
       continue;
     }
