@@ -2,108 +2,77 @@ import { Character } from "../../constants/character.ts";
 import { InlineKind } from "../../constants/inline.ts";
 import { findMarkerRunEnd, type InlineScanRule } from "../../inline/tokenizer.ts";
 import { appendInlineToken } from "../../inline/tokens.ts";
-import type { DelimiterConfig } from "../../inline/delimiter.ts";
 import type { InlineBuildRule } from "../../inline/profile.ts";
 import type { SyntaxFeature } from "../types.ts";
 
-interface Formatting {
-  delimiter: DelimiterConfig;
-  scanner: InlineScanRule;
-  builder: InlineBuildRule;
-}
-
-function createFormatting(
-  type: "emphasis" | "strong" | "delete",
-  marker: Character,
-  buildToken: InlineKind,
-  delimiter: DelimiterConfig,
-): Formatting {
+function createScan(marker: Character, kind: InlineKind): InlineScanRule {
   return {
-    delimiter,
-    scanner: {
-      marker,
-      scan(source, start, tokens) {
-        const end = findMarkerRunEnd(source, start, marker);
-        return appendInlineToken(tokens, delimiter.token, start, end);
-      },
-    },
-    builder: {
-      kind: "pair",
-      token: buildToken,
-      build: (openToken, closeToken, position, children) => ({
-        type,
-        children,
-        position,
-      }),
+    marker,
+    scan(source, start, tokens) {
+      return appendInlineToken(tokens, kind, start, findMarkerRunEnd(source, start, marker));
     },
   };
 }
 
-const formattingAsterisk = createFormatting("emphasis", Character.Asterisk, InlineKind.EmphasisOpen, {
-  token: InlineKind.AsteriskRun,
-  single: InlineKind.EmphasisOpen,
-  double: InlineKind.StrongOpen,
-  pairing: {
-    kind: "partial",
-    ruleOfThree: true,
-  },
-});
+function createBuild(token: InlineKind, type: "emphasis" | "strong" | "delete"): InlineBuildRule {
+  return {
+    kind: "pair",
+    token,
+    build: (open, close, position, children) => ({ type, children, position }),
+  };
+}
 
-const formattingUnderscore = createFormatting("strong", Character.LowLine, InlineKind.StrongOpen, {
-  token: InlineKind.UnderscoreRun,
-  single: InlineKind.EmphasisOpen,
-  double: InlineKind.StrongOpen,
-  pairing: {
-    kind: "partial",
-    ruleOfThree: true,
+const emphasis = {
+  inline: {
+    scans: [
+      createScan(Character.Asterisk, InlineKind.AsteriskRun),
+      createScan(Character.LowLine, InlineKind.UnderscoreRun),
+    ],
+    delimiters: [
+      {
+        token: InlineKind.AsteriskRun,
+        single: InlineKind.EmphasisOpen,
+        double: InlineKind.StrongOpen,
+        pairing: { kind: "partial", ruleOfThree: true },
+      },
+      {
+        token: InlineKind.UnderscoreRun,
+        single: InlineKind.EmphasisOpen,
+        double: InlineKind.StrongOpen,
+        pairing: { kind: "partial", ruleOfThree: true },
+        allowIntraword: false,
+      },
+    ],
+    builds: [
+      createBuild(InlineKind.EmphasisOpen, "emphasis"),
+      createBuild(InlineKind.StrongOpen, "strong"),
+    ],
   },
-  allowIntraword: false,
-});
+} satisfies SyntaxFeature;
 
-const formattingStrikethrough = createFormatting("delete", Character.Tilde, InlineKind.DeleteOpen, {
-  token: InlineKind.TildeRun,
-  double: InlineKind.DeleteOpen,
-  pairing: {
-    kind: "whole",
-  },
-});
+const strikethrough = {
+  scan: createScan(Character.Tilde, InlineKind.TildeRun),
+  build: createBuild(InlineKind.DeleteOpen, "delete"),
+};
 
 export interface StrikethroughOptions {
   singleTilde?: boolean;
 }
 
-export function feature(strikethroughOptions?: boolean | StrikethroughOptions): SyntaxFeature {
-  const scans = [
-    formattingAsterisk.scanner,
-    formattingUnderscore.scanner,
-  ];
-  const delimiters = [
-    formattingAsterisk.delimiter,
-    formattingUnderscore.delimiter,
-  ];
-  const builds = [
-    formattingAsterisk.builder,
-    formattingUnderscore.builder,
-  ];
-
-  if (strikethroughOptions) {
-    scans.push(formattingStrikethrough.scanner);
-    builds.push(formattingStrikethrough.builder);
-    delimiters.push(
-      typeof strikethroughOptions !== "object" || strikethroughOptions.singleTilde !== false
-        ? {
-          single: formattingStrikethrough.delimiter.double,
-          ...formattingStrikethrough.delimiter,
-        }
-        : formattingStrikethrough.delimiter,
-    );
+export function feature(options?: boolean | StrikethroughOptions): SyntaxFeature {
+  if (!options) {
+    return emphasis;
   }
-
   return {
     inline: {
-      scans,
-      delimiters,
-      builds,
+      scans: [...emphasis.inline.scans, strikethrough.scan],
+      builds: [...emphasis.inline.builds, strikethrough.build],
+      delimiters: [...emphasis.inline.delimiters, {
+        token: InlineKind.TildeRun,
+        single: options === true || options.singleTilde !== false ? InlineKind.DeleteOpen : void 0,
+        double: InlineKind.DeleteOpen,
+        pairing: { kind: "whole" },
+      }],
     },
   };
 }
