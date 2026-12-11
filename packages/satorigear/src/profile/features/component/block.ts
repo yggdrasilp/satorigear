@@ -7,7 +7,7 @@ import {
 } from "../../../block/lines.ts";
 import { BlockKind } from "../../../constants/block.ts";
 import { Character } from "../../../constants/character.ts";
-import { type BlockNodeBuilder, buildBlockChildren } from "../../../fragment/block.ts";
+import { buildBlockChildren } from "../../../fragment/block.ts";
 import { buildInlineFragment } from "../../../fragment/inline.ts";
 import { attributesEnd, parseAttributes } from "../attributes/shared.ts";
 import { codeFenceClosingLine } from "../code.ts";
@@ -88,9 +88,8 @@ function emitHeader(
     tokens.pushInlineFrame(BlockKind.BlockComponentLabelOpen, cursor, close + 1, cursor + 1, close);
     cursor = trimLineWhitespaceStart(source, close + 1, lineEnd);
   }
-  const end = trimLineWhitespaceEnd(source, cursor, lineEnd);
-  if (cursor < end) {
-    tokens.push(BlockKind.BlockComponentAttributes, cursor, end);
+  if (cursor < lineEnd) {
+    tokens.push(BlockKind.BlockComponentAttributes, cursor, trimLineWhitespaceEnd(source, cursor, lineEnd));
   }
 }
 
@@ -117,123 +116,127 @@ function yamlPropsEnd(source: string, lines: BlockLines, start: number, end: num
   return start;
 }
 
-function closingFenceLine(source: string, lines: BlockLines, start: number, end: number, fenceSize: number): number {
-  let depth = 0;
-  for (let index = start + 1; index < end; index++) {
-    const offset = lineIndentOffset(source, lines, index);
-    if (offset < 0) {
-      continue;
-    }
-    const codeClose = codeFenceClosingLine(source, lines, index, end, offset);
-    if (codeClose !== void 0) {
-      index = codeClose;
-      continue;
-    }
-    const lineEnd = lines.end(index);
-    const fenceEnd = offset + fenceSize;
-    if (
-      fenceEnd > lineEnd ||
-      source.charCodeAt(offset) !== Character.Colon ||
-      source.charCodeAt(fenceEnd - 1) !== Character.Colon ||
-      fenceEnd < lineEnd && source.charCodeAt(fenceEnd) === Character.Colon ||
-      colonFenceEnd(source, offset) < fenceEnd
-    ) {
-      continue;
-    }
-    const nameStart = trimLineWhitespaceStart(source, fenceEnd, lineEnd);
-    if (nameStart === lineEnd) {
-      if (depth === 0) {
-        return index;
-      }
-      depth--;
-    }
-    else if (headerNameEnd(source, nameStart, lineEnd, true) >= 0) {
-      depth++;
-    }
-  }
-  return -1;
-}
-
-function emitComponentBody(
+function emitFencedComponent(
   source: string,
   lines: BlockLines,
   tokens: BlockTokenStream,
   start: number,
-  end: number,
-  closeOffset: number,
+  contentOffset: number,
+  nameEnd: number,
+  fenceSize: number,
   context: BlockScanContext,
-): void {
-  let segmentStart = yamlPropsEnd(source, lines, start, end);
-  if (segmentStart > start) {
-    tokens.push(BlockKind.DirectNode, lines.start(start), lines.end(segmentStart - 1), {
-      node: createYamlNode(source, lines, start, segmentStart),
-    });
-  }
-  let inSlot = false;
-  for (let index = segmentStart; index < end; index++) {
+): number | undefined {
+  const fences = [fenceSize];
+  const marks = [0];
+  let slots: number[] | undefined;
+  let closeIndex = -1;
+  let closeOffset = 0;
+  for (let index = start + 1; index < lines.length; index++) {
     const offset = lineIndentOffset(source, lines, index);
     if (offset < 0) {
       continue;
     }
-    const codeClose = codeFenceClosingLine(source, lines, index, end, offset);
+    const codeClose = codeFenceClosingLine(source, lines, index, lines.length, offset);
     if (codeClose !== void 0) {
       index = codeClose;
       continue;
     }
     const first = source.charCodeAt(offset);
     if (first === Character.NumberSign) {
-      const lineEnd = lines.end(index);
-      const nameEnd = headerNameEnd(source, offset + 1, lineEnd, false);
-      if (nameEnd >= 0) {
-        if (index > segmentStart) {
-          context.scanBlockLines(source, lines.view(segmentStart, index), tokens);
-        }
-        if (inSlot) {
-          tokens.push(BlockKind.BlockComponentSlotClose, offset, offset);
-        }
-        emitHeader(source, tokens, BlockKind.BlockComponentSlotOpen, offset, nameEnd, lineEnd);
-        segmentStart = index + 1;
-        inSlot = true;
+      const slotNameEnd = headerNameEnd(source, offset + 1, lines.end(index), false);
+      if (slotNameEnd >= 0) {
+        slots ??= [];
+        slots.push(index, offset, slotNameEnd);
       }
       continue;
     }
-    if (first === Character.Colon) {
-      const fenceEnd = colonFenceEnd(source, offset);
-      const fenceSize = fenceEnd - offset;
-      if (fenceSize >= 2 && openingNameEnd(source, lines.end(index), offset, fenceEnd) >= 0) {
-        const nestedClose = closingFenceLine(source, lines, index, end, fenceSize);
-        if (nestedClose >= 0) {
-          index = nestedClose;
+    if (first !== Character.Colon) {
+      continue;
+    }
+    const fenceEnd = colonFenceEnd(source, offset);
+    const size = fenceEnd - offset;
+    if (size < 2) {
+      continue;
+    }
+    const lineEnd = lines.end(index);
+    const nameStart = trimLineWhitespaceStart(source, fenceEnd, lineEnd);
+    if (nameStart === lineEnd) {
+      const match = fences.lastIndexOf(size);
+      if (match === 0) {
+        closeIndex = index;
+        closeOffset = offset;
+        break;
+      }
+      if (match > 0) {
+        fences.length = match;
+        if (slots) {
+          slots.length = marks[match];
         }
+        marks.length = match;
       }
     }
+    else if (headerNameEnd(source, nameStart, lineEnd, true) >= 0) {
+      fences.push(size);
+      marks.push(slots?.length ?? 0);
+    }
   }
-  if (segmentStart < end) {
-    context.scanBlockLines(source, lines.view(segmentStart, end), tokens);
+  if (closeIndex < 0) {
+    context.retainLookahead(lines.next(lines.length - 1));
+    return;
+  }
+
+  emitHeader(source, tokens, BlockKind.BlockComponentOpen, contentOffset, nameEnd, lines.end(start));
+  const bodyStart = start + 1;
+  let segmentStart = yamlPropsEnd(source, lines, bodyStart, closeIndex);
+  if (segmentStart > bodyStart) {
+    tokens.push(BlockKind.DirectNode, lines.start(bodyStart), lines.end(segmentStart - 1), {
+      node: createYamlNode(source, lines, bodyStart, segmentStart),
+    });
+  }
+  let inSlot = false;
+  if (slots) {
+    for (let i = 0; i < slots.length; i += 3) {
+      const line = slots[i];
+      if (line < segmentStart) {
+        continue;
+      }
+      const offset = slots[i + 1];
+      if (line > segmentStart) {
+        context.scanBlockLines(source, lines.view(segmentStart, line), tokens);
+      }
+      if (inSlot) {
+        tokens.push(BlockKind.BlockComponentSlotClose, offset, offset);
+      }
+      emitHeader(source, tokens, BlockKind.BlockComponentSlotOpen, offset, slots[i + 2], lines.end(line));
+      segmentStart = line + 1;
+      inSlot = true;
+    }
+  }
+  if (segmentStart < closeIndex) {
+    context.scanBlockLines(source, lines.view(segmentStart, closeIndex), tokens);
   }
   if (inSlot) {
     tokens.push(BlockKind.BlockComponentSlotClose, closeOffset, closeOffset);
   }
+  tokens.push(BlockKind.BlockComponentClose, closeOffset, lines.end(closeIndex));
+  return closeIndex + 1;
 }
-
-const buildBlockLabel: BlockNodeBuilder<Paragraph> = (tokenStart, context) => {
-  const tokens = context.structure.tokens;
-  const start = context.locator.locationAt(tokens.start(tokenStart));
-  const children = buildInlineFragment(tokenStart, context).children;
-  return {
-    type: "paragraph",
-    children,
-    position: {
-      start,
-      end: context.locator.locationAt(tokens.end(tokenStart)),
-    },
-  };
-};
 
 export const blockBuilds: BlockFeature["builds"] = [
   {
     token: BlockKind.BlockComponentLabelOpen,
-    build: buildBlockLabel,
+    build(tokenStart, context): Paragraph {
+      const tokens = context.structure.tokens;
+      const start = context.locator.locationAt(tokens.start(tokenStart));
+      return {
+        type: "paragraph",
+        children: buildInlineFragment(tokenStart, context).children,
+        position: {
+          start,
+          end: context.locator.locationAt(tokens.end(tokenStart)),
+        },
+      };
+    },
   },
   {
     token: [
@@ -299,16 +302,7 @@ export const blockStarts: BlockFeature["starts"] = [
         tokens.push(BlockKind.BlockComponentClose, lineEnd, lineEnd);
         return start + 1;
       }
-      const closeIndex = closingFenceLine(source, lines, start, lines.length, fenceSize);
-      if (closeIndex < 0) {
-        context.retainLookahead(lines.next(lines.length - 1));
-        return;
-      }
-      const closeOffset = lineIndentOffset(source, lines, closeIndex);
-      emitHeader(source, tokens, BlockKind.BlockComponentOpen, contentOffset, nameEnd, lineEnd);
-      emitComponentBody(source, lines, tokens, start + 1, closeIndex, closeOffset, context);
-      tokens.push(BlockKind.BlockComponentClose, closeOffset, lines.end(closeIndex));
-      return closeIndex + 1;
+      return emitFencedComponent(source, lines, tokens, start, contentOffset, nameEnd, fenceSize, context);
     },
   },
 ];
