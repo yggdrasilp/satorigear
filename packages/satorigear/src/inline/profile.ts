@@ -65,22 +65,9 @@ export function createInlineProfile(
         delimiters[config.token] = config;
       }
     }
-    const build = inline?.builds;
-    if (!build) {
-      continue;
-    }
-    for (const rule of build) {
-      switch (rule.kind) {
-        case "decorate": {
-          builds[rule.token] = rule.apply;
-          break;
-        }
-        case "leaf":
-        case "text":
-        case "pair": {
-          builds[rule.token] = rule.build;
-          break;
-        }
+    if (inline?.builds) {
+      for (const rule of inline.builds) {
+        builds[rule.token] = rule.kind === "decorate" ? rule.apply : rule.build;
       }
     }
   }
