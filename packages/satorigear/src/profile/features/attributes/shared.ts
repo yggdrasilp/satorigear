@@ -128,7 +128,7 @@ function scanAttributes(
       return;
     }
     offset++;
-    while (true) {
+    while (offset < limit) {
       code = source.charCodeAt(offset);
       if (
         !isAsciiAlphaNumeric(code) &&
