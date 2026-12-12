@@ -128,6 +128,18 @@ describe("markdown document", () => {
     expect(document.tree).toBe(tree);
   });
 
+  it("distinguishes inserted text from an equal-width paragraph on either side of an edit", () => {
+    const before = parser.createDocument("a");
+    const original = before.tree.children[0];
+    before.edit([{ start: 0, end: 0, text: "x\n\n" }]);
+    expect(before.tree).toEqual(parser.parse("x\n\na"));
+    expect(before.tree.children[1]).toBe(original);
+
+    const after = parser.createDocument("a");
+    after.edit([{ start: 1, end: 1, text: "b\n\nx" }]);
+    expect(after.tree).toEqual(parser.parse("ab\n\nx"));
+  });
+
   it("retains a rescanned prefix block before the edited paragraph", () => {
     for (const prefix of ["first *paragraph*", "```js\nconst a = 1;\n```"]) {
       const document = parser.createDocument(`${prefix}\n\nlast paragraph\n`);

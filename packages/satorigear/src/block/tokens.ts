@@ -171,39 +171,26 @@ export class BlockTokenStream implements DefinitionLookup {
     const replacedLength = end - start;
     const replacementLength = replacement.length;
 
-    // 1. Narrow the reported damage to the tokens that actually changed.
-    const overlapLength = Math.min(replacedLength, replacementLength);
-    let stablePrefixLength = 0;
+    // Only the prefix before the edit and the suffix after it keep their original text.
+    const newSuffixStart = start + replacementLength;
+    let oldStart = start;
     while (
-      stablePrefixLength < overlapLength &&
-      this.#matchesAfterShift(
-        start + stablePrefixLength,
-        replacement,
-        stablePrefixLength,
-        0,
-        damageStart,
-        damageEnd,
-      )
+      oldStart < end && oldStart < newSuffixStart &&
+      this.end(oldStart) <= damageStart &&
+      this.#matchesAfterShift(oldStart, replacement, oldStart - start, 0)
     ) {
-      stablePrefixLength++;
+      oldStart++;
     }
-    let stableSuffixLength = 0;
+    let oldEnd = end;
+    let newEnd = newSuffixStart;
     while (
-      stableSuffixLength < overlapLength - stablePrefixLength &&
-      this.#matchesAfterShift(
-        end - 1 - stableSuffixLength,
-        replacement,
-        replacementLength - 1 - stableSuffixLength,
-        sourceDelta,
-        damageStart,
-        damageEnd,
-      )
+      oldEnd > oldStart && newEnd > oldStart &&
+      this.start(oldEnd - 1) >= damageEnd &&
+      this.#matchesAfterShift(oldEnd - 1, replacement, newEnd - start - 1, sourceDelta)
     ) {
-      stableSuffixLength++;
+      oldEnd--;
+      newEnd--;
     }
-    const oldStart = start + stablePrefixLength;
-    const oldEnd = end - stableSuffixLength;
-    const newEnd = start + replacementLength - stableSuffixLength;
     // Stable prefix and suffix keys matched above, so only the narrowed ranges can change membership.
     let membershipChanges: Set<string> | undefined;
     const removedEnd = this.#meta.indexAt(oldEnd);
@@ -214,8 +201,8 @@ export class BlockTokenStream implements DefinitionLookup {
         membershipChanges.add(key);
       }
     }
-    const addedEnd = replacement.#meta.indexAt(replacementLength - stableSuffixLength);
-    for (let index = replacement.#meta.indexAt(stablePrefixLength); index < addedEnd; index++) {
+    const addedEnd = replacement.#meta.indexAt(newEnd - start);
+    for (let index = replacement.#meta.indexAt(oldStart - start); index < addedEnd; index++) {
       const key = replacement.#meta.entries[index].definitionKey;
       if (key !== void 0 && this.#updateDefinitionCount(key, 1) && !membershipChanges?.delete(key)) {
         membershipChanges ??= new Set();
@@ -233,15 +220,13 @@ export class BlockTokenStream implements DefinitionLookup {
     // so retained subtrees and token metadata keep sharing the same DirectNode instances.
     let preservedPrefix = 0;
     while (
-      preservedPrefix < stablePrefixLength &&
-      this.nodeLength(start + preservedPrefix) === replacement.nodeLength(preservedPrefix) &&
-      this.end(start + preservedPrefix) <= damageStart
+      start + preservedPrefix < oldStart &&
+      this.nodeLength(start + preservedPrefix) === replacement.nodeLength(preservedPrefix)
     ) {
       preservedPrefix++;
     }
     const writeStart = start + preservedPrefix;
     const indexDelta = replacementLength - replacedLength;
-    const newSuffixStart = start + replacementLength;
     const fieldLength = this.#fieldLength + indexDelta * BlockTokenField.Stride;
     const fields = this.#reserve(fieldLength);
     if (indexDelta !== 0 && end < previousLength) {
@@ -290,27 +275,13 @@ export class BlockTokenStream implements DefinitionLookup {
     return this.#fields;
   }
 
-  #matchesAfterShift(
-    index: number,
-    next: BlockTokenStream,
-    nextIndex: number,
-    delta: number,
-    damageStart: number,
-    damageEnd: number,
-  ): boolean {
-    const start = this.start(index);
-    const end = this.end(index);
-    if (
-      this.kind(index) !== next.kind(nextIndex) ||
-      start + delta !== next.start(nextIndex) ||
-      end + delta !== next.end(nextIndex)
-    ) {
-      return false;
-    }
-    if (this.#meta.at(index)?.definitionKey !== next.#meta.at(nextIndex)?.definitionKey) {
-      return false;
-    }
-    return start === end || end <= damageStart || start >= damageEnd;
+  #matchesAfterShift(index: number, next: BlockTokenStream, nextIndex: number, delta: number): boolean {
+    return (
+      this.kind(index) === next.kind(nextIndex) &&
+      this.start(index) + delta === next.start(nextIndex) &&
+      this.end(index) + delta === next.end(nextIndex) &&
+      this.#meta.at(index)?.definitionKey === next.#meta.at(nextIndex)?.definitionKey
+    );
   }
 
   kind(index: number): BlockKind {
