@@ -181,9 +181,7 @@ const buildListItem: BlockNodeBuilder<ListItem> = (tokenStart, context) => {
   const children = buildBlockChildren<ListItem["children"][number]>(tokenStart, context);
   return {
     type: "listItem",
-    checked: markerKind === BlockKind.CheckedTaskItemOpen
-      ? true
-      : markerKind === BlockKind.UncheckedTaskItemOpen ? false : null,
+    checked: markerKind !== BlockKind.ListItemOpen ? markerKind === BlockKind.CheckedTaskItemOpen : null,
     spread: tokens.kind(close) === BlockKind.ListItemSpreadClose,
     children,
     position: {
