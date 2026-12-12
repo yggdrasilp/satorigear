@@ -52,8 +52,11 @@ export function buildBlockChildren<T extends object = RootContent>(
   const tokenEnd = tokenStart + tokens.nodeLength(tokenStart) - 1;
   // Avoid the capacity allocation overhead of push() on a single child node.
   let children: T[] | undefined;
-  for (let child = tokenStart + 1; child < tokenEnd;) {
+  for (let next = tokenStart + 1; next < tokenEnd;) {
+    const child = next;
     const build = builds[tokens.kind(child)];
+    // Compute next before build() so V8 can reuse the array address and length loaded for kind().
+    next += tokens.nodeLength(child);
     if (build) {
       const node = build(child, context) as T;
       if (children) {
@@ -63,7 +66,6 @@ export function buildBlockChildren<T extends object = RootContent>(
         children = [node];
       }
     }
-    child += tokens.nodeLength(child);
   }
   return children ?? [];
 }
