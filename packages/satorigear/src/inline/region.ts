@@ -146,13 +146,8 @@ export class InlineRegionState implements DefinitionLookup {
     let oldStart = tokenChange?.oldStart ?? 0;
     const oldEnd = tokenChange?.oldEnd ?? 0;
     const newEnd = tokenChange?.newEnd ?? tokens.length;
-    // A frame header with an empty span can match while its InlineChunk changed; step back to it.
-    while (
-      oldStart > 0 && (
-        tokens.kind(oldStart) === BlockKind.InlineChunk ||
-        tokens.kind(oldStart) === BlockKind.PaddedInlineChunk
-      )
-    ) {
+    // A cell's header can match even when its content becomes empty.
+    while (oldStart < tokens.length && tokens.kind(oldStart) <= BlockKind.PaddedInlineChunk) {
       oldStart--;
     }
     const suffixTokenDelta = newEnd - oldEnd;

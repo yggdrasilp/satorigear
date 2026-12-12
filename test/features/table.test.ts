@@ -163,6 +163,13 @@ describe("table", () => {
     expect(demoted.tree.children[0].type).toBe("paragraph");
   });
 
+  it("clears inline content when a cell becomes empty", () => {
+    const document = parser.createDocument("|a|b|\n|-|-|\n|c|d|\n");
+    const start = document.source.indexOf("c");
+    document.edit([{ start, end: start + 1, text: "" }]);
+    expect(document.tree).toEqual(parser.parse(document.source));
+  });
+
   it("preserves table identity and updates cells and positions across edits", () => {
     const fixed = parser.createDocument("| a | b |\n| --- | --- |\n| c | d |\n");
     const cellOffset = fixed.source.indexOf("c");
