@@ -21,4 +21,9 @@ export class ScratchView {
     }
     return wordLimit;
   }
+
+  // TODO: Writing Latin-1 bytes is currently too slow in browsers.
+  static write(source: string): void {
+    this.bytes.write(source, "latin1");
+  }
 }

@@ -56,9 +56,8 @@ class Latin1 {
   static scan(source: string, fields: Int32Array): ScanningResult & { source: string } {
     const limit = source.length;
     const wordLimit = ScratchView.prepare(limit);
-    const bytes = ScratchView.bytes;
     const words = ScratchView.words;
-    bytes.write(source, 0, limit, "latin1");
+    ScratchView.write(source);
     let field = 0;
     let start = 0;
     let cursor = 0;
@@ -152,7 +151,7 @@ class Latin1 {
     // all line offsets, so rewrite the source and scratch bytes only when NUL is actually seen.
     if (seenNull) {
       source = source.replaceAll("\0", "\uFFFD");
-      ScratchView.bytes.write(source, 0, limit, "latin1");
+      ScratchView.write(source);
     }
 
     return {
