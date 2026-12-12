@@ -1,7 +1,7 @@
 import { type BlockLines, isBlankLine, trimLineWhitespaceStart } from "../../block/lines.ts";
 import { Character } from "../../constants/character.ts";
 import { decodeEntities, decodeString } from "../../inline/decode.ts";
-import { maximumLabelUnits, referenceIdentifier } from "../utils.ts";
+import { findPatternEnd, maximumLabelUnits, referenceIdentifier } from "../utils.ts";
 import { decodeLinkTitle, scanDestination } from "./link.ts";
 import type { BlockStart } from "../../block/profile.ts";
 import type { BlockScanContext } from "../../block/scanner.ts";
@@ -147,8 +147,8 @@ function scanTitle(
 const linkDefinitionStart: BlockStart = (source, lines, tokens, start, contentOffset, context) => {
   const labelStart = contentOffset + 1;
   const firstLineEnd = lines.end(start);
-  labelBoundary.lastIndex = labelStart;
-  const stop = labelBoundary.test(source) ? labelBoundary.lastIndex - 1 : firstLineEnd;
+  const boundaryEnd = findPatternEnd(source, labelStart, labelBoundary);
+  const stop = boundaryEnd < 0 ? firstLineEnd : boundaryEnd - 1;
 
   let label: string;
   let lineIndex = start;
@@ -165,14 +165,7 @@ const linkDefinitionStart: BlockStart = (source, lines, tokens, start, contentOf
     if (stopCode === Character.LeftSquareBracket) {
       return;
     }
-    const match = scanMultilineLabel(
-      source,
-      lines,
-      start,
-      labelStart,
-      stop,
-      context,
-    );
+    const match = scanMultilineLabel(source, lines, start, labelStart, stop, context);
     if (!match) {
       return;
     }
@@ -213,8 +206,8 @@ const linkDefinitionStart: BlockStart = (source, lines, tokens, start, contentOf
     offset = end;
   }
   else {
-    destinationBoundary.lastIndex = offset;
-    let end = destinationBoundary.test(source) ? destinationBoundary.lastIndex - 1 : lineEnd;
+    const boundaryEnd = findPatternEnd(source, offset, destinationBoundary);
+    let end = boundaryEnd < 0 ? lineEnd : boundaryEnd - 1;
     isDestinationPlain = true;
     if (end < lineEnd) {
       const code = source.charCodeAt(end);

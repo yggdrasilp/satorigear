@@ -1,6 +1,7 @@
 import { ScratchView } from "../block/scratch.ts";
 import { Character } from "../constants/character.ts";
 import { emptyArray } from "../primitives.ts";
+import { findPatternEnd } from "../profile/utils.ts";
 import type { InlineTokenStream } from "./tokens.ts";
 
 export interface InlineScanRule {
@@ -38,11 +39,6 @@ function createMasks(chars: string): Uint8Array {
   }
   cacheMasks.set(chars, masks);
   return masks;
-}
-
-export function findPatternEnd(source: string, start: number, pattern: RegExp): number {
-  pattern.lastIndex = start;
-  return pattern.test(source) ? pattern.lastIndex : -1;
 }
 
 export function findMarkerRunEnd(source: string, start: number, marker: number): number {
@@ -183,6 +179,7 @@ function generateInlineTokenizer(
     cb: createBitmap,
     ea: emptyArray,
     ms: masks,
+    pe: findPatternEnd,
     sv: ScratchView,
   };
 
@@ -231,8 +228,7 @@ function generateInlineTokenizer(
       `return t}`,
     ].join(""),
     `const b0=hp?b2:b1;while(o<s.length){`,
-    `b0.lastIndex=o;if(!b0.test(s))break;`,
-    `const mo=b0.lastIndex-1;`,
+    `const mo=pe(s,o,b0)-1;if(mo<0)break;`,
     dispatch,
     `}return t}`,
   ].join(""))(...Object.values(bindings));

@@ -1,9 +1,8 @@
 import { type BlockLines, isBlankLine, trimLineWhitespaceEnd } from "../../block/lines.ts";
 import { Character } from "../../constants/character.ts";
 import { InlineKind } from "../../constants/inline.ts";
-import { findPatternEnd } from "../../inline/tokenizer.ts";
 import { appendInlineToken, inlineTokenText } from "../../inline/tokens.ts";
-import { isAsciiAlphaNumeric, isAsciiLetter } from "../utils.ts";
+import { findPatternEnd, isAsciiAlphaNumeric, isAsciiLetter } from "../utils.ts";
 import { angleAutolink } from "./autolink.ts";
 import type { SyntaxFeature } from "../types.ts";
 

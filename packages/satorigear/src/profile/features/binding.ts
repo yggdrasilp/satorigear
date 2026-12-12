@@ -1,12 +1,12 @@
 import { Character } from "../../constants/character.ts";
 import { InlineKind } from "../../constants/inline.ts";
-import { findPatternEnd } from "../../inline/tokenizer.ts";
 import {
   appendInlineToken,
   inlineTokenData,
   inlineTokenEnd,
   inlineTokenStart,
 } from "../../inline/tokens.ts";
+import { findPatternEnd } from "../utils.ts";
 import type { SyntaxFeature } from "../types.ts";
 import type { Attributes } from "./attributes/types.ts";
 

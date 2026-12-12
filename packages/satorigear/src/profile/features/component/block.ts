@@ -9,6 +9,7 @@ import { BlockKind } from "../../../constants/block.ts";
 import { Character } from "../../../constants/character.ts";
 import { buildBlockChildren } from "../../../fragment/block.ts";
 import { buildInlineFragment } from "../../../fragment/inline.ts";
+import { findPatternEnd } from "../../utils.ts";
 import { attributesEnd, parseAttributes } from "../attributes/shared.ts";
 import { codeFenceClosingLine } from "../code.ts";
 import { createYamlNode } from "../frontmatter.ts";
@@ -102,8 +103,8 @@ function yamlPropsEnd(source: string, lines: BlockLines, start: number, end: num
   if (code !== Character.HyphenMinus && code !== Character.GraveAccent && code !== Character.Tilde) {
     return start;
   }
-  yamlPropsHeader.lastIndex = offset;
-  if (!yamlPropsHeader.test(source) || yamlPropsHeader.lastIndex !== lines.end(start)) {
+  const headerEnd = findPatternEnd(source, offset, yamlPropsHeader);
+  if (headerEnd < 0 || headerEnd !== lines.end(start)) {
     return start;
   }
   const marker = code === Character.HyphenMinus ? "---" : code === Character.GraveAccent ? "```" : "~~~";

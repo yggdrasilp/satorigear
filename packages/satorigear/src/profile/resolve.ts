@@ -13,7 +13,7 @@ import {
 import { emptyArray } from "../primitives.ts";
 import { resolveAutolinkLiterals } from "./features/autolink.ts";
 import { footnoteDefinitionHead, footnoteLabelEnd } from "./features/footnote.ts";
-import { normalizeIdentifier, referenceIdentifier } from "./utils.ts";
+import { findPatternEnd, normalizeIdentifier, referenceIdentifier } from "./utils.ts";
 import type { DefinitionLookup } from "../block/tokens.ts";
 
 export interface InlineResolverOptions {
@@ -144,13 +144,9 @@ function matchedReferenceEnd(
     return -1;
   }
   const end = inlineTokenEnd(tokens, close);
-  let suffixEnd = -1;
-  if (source.charCodeAt(end) === Character.LeftSquareBracket) {
-    referenceTail.lastIndex = end;
-    if (referenceTail.test(source)) {
-      suffixEnd = referenceTail.lastIndex;
-    }
-  }
+  let suffixEnd = source.charCodeAt(end) === Character.LeftSquareBracket
+    ? findPatternEnd(source, end, referenceTail)
+    : -1;
   let identifier = suffixEnd > end + 2 ? referenceIdentifier(source.slice(end + 1, suffixEnd - 1)) : "";
   if (!identifier) {
     if (suffixEnd !== end + 2) {

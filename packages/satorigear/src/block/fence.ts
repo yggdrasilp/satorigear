@@ -1,4 +1,5 @@
 import { Character } from "../constants/character.ts";
+import { findPatternEnd } from "../profile/utils.ts";
 import { type BlockLines, dedentLine, lineIndentColumns, lineIndentOffset, trimLineWhitespaceStart } from "./lines.ts";
 import type { BlockStartRegistration, DirectNode } from "./profile.ts";
 
@@ -23,24 +24,19 @@ export function createFence(options: FenceOptions): Fence {
   const opening = new RegExp(minimum + remaining + checkInfo, "y");
   const closing = new RegExp(remaining + "[ \t]*", "y");
 
-  function openingEnd(source: string, offset: number): number {
-    opening.lastIndex = offset;
-    return opening.test(source) ? opening.lastIndex : -1;
-  }
-
   return {
     codes: [marker],
     interrupt(source, lines, index, offset) {
-      return openingEnd(source, offset) >= 0;
+      return findPatternEnd(source, offset, opening) >= 0;
     },
     closingLineAt(source, lines, open, limit, offset) {
-      const markerEnd = openingEnd(source, offset);
+      const markerEnd = findPatternEnd(source, offset, opening);
       if (markerEnd >= 0) {
         return findFenceClose(source, lines, open, limit, marker, markerEnd - offset, closing);
       }
     },
     start(source, lines, tokens, start, offset) {
-      const markerEnd = openingEnd(source, offset);
+      const markerEnd = findPatternEnd(source, offset, opening);
       if (markerEnd < 0) {
         return;
       }
@@ -106,8 +102,7 @@ function findFenceClose(
     if (source.charCodeAt(offset + length - 1) !== marker) {
       continue;
     }
-    closing.lastIndex = offset + 1;
-    if (closing.test(source) && closing.lastIndex === end) {
+    if (findPatternEnd(source, offset + 1, closing) === end) {
       return line;
     }
   }

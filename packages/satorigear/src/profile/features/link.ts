@@ -2,7 +2,6 @@ import type { PhrasingContent } from "mdast";
 import { Character } from "../../constants/character.ts";
 import { InlineKind } from "../../constants/inline.ts";
 import { decodeEntities, decodeString } from "../../inline/decode.ts";
-import { findPatternEnd } from "../../inline/tokenizer.ts";
 import {
   appendInlineToken,
   inlineTokenData,
@@ -10,7 +9,7 @@ import {
   inlineTokenStart,
   inlineTokenText,
 } from "../../inline/tokens.ts";
-import { isSpaceTabOrLineEnding, normalizeIdentifier } from "../utils.ts";
+import { findPatternEnd, isSpaceTabOrLineEnding, normalizeIdentifier } from "../utils.ts";
 import type { InlinePairBuilder } from "../../fragment/inline.ts";
 import type { SyntaxFeature } from "../types.ts";
 
@@ -105,13 +104,13 @@ function scanLinkTail(source: string, start: number, tokens: number[]): number {
   }
   const contentStart = start + 2;
   // Stop at the first delimiter, including CR, LF or the opening parenthesis of a later probe.
-  destinationBoundary.lastIndex = contentStart;
-  if (!destinationBoundary.test(source)) {
+  const boundaryEnd = findPatternEnd(source, contentStart, destinationBoundary);
+  if (boundaryEnd < 0) {
     return -1;
   }
-  const prefixEnd = destinationBoundary.lastIndex - 1;
+  const prefixEnd = boundaryEnd - 1;
   if (source.charCodeAt(prefixEnd) === Character.RightParenthesis) {
-    return appendInlineToken(tokens, InlineKind.LinkTail, start, prefixEnd + 1);
+    return appendInlineToken(tokens, InlineKind.LinkTail, start, boundaryEnd);
   }
   let offset = skipWhitespace(source, contentStart);
   if (source.charCodeAt(offset) !== Character.RightParenthesis) {

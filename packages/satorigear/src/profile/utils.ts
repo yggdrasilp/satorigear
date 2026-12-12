@@ -1,5 +1,10 @@
 import { Character } from "../constants/character.ts";
 
+export function findPatternEnd(source: string, start: number, pattern: RegExp): number {
+  pattern.lastIndex = start;
+  return pattern.test(source) ? pattern.lastIndex : -1;
+}
+
 // A code point or a CRLF line ending occupies at most two UTF-16 units.
 export const maximumLabelUnits = 2 * 999;
 const malformedLabel = /^.{1000,}/su;

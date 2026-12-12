@@ -1,5 +1,5 @@
 import { Character } from "../constants/character.ts";
-import { isAsciiAlphaNumeric, isAsciiLetter, isAsciiPunctuation } from "../profile/utils.ts";
+import { findPatternEnd, isAsciiAlphaNumeric, isAsciiLetter, isAsciiPunctuation } from "../profile/utils.ts";
 import { buckets } from "./entities.ts";
 
 type EntityBucket = Record<string, string | undefined>;
@@ -22,8 +22,7 @@ function createEntityBucket(index: number): EntityBucket {
 export function characterReferenceEnd(source: string, start: number): number {
   const first = source.charCodeAt(start + 1);
   if (first === Character.NumberSign) {
-    numeric.lastIndex = start;
-    return numeric.test(source) ? numeric.lastIndex : -1;
+    return findPatternEnd(source, start, numeric);
   }
   if (isAsciiLetter(first)) {
     // The longest named reference has 31 characters between "&" and ";".
