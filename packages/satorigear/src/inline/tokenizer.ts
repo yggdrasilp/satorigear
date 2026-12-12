@@ -73,12 +73,11 @@ export function findLineEndingEnd(source: string, start: number): number {
 }
 
 /** The first source byte occupies bit 31, so clz32 gives the offset within the group. */
-function createBitmap(words: Uint32Array, masks: Uint8Array, group: number): number {
-  const i = group >>> 2;
-  const word0 = words[i];
-  const word1 = words[i | 1];
-  const word2 = words[i | 2];
-  const word3 = words[i | 3];
+function createBitmap(words: Uint32Array, masks: Uint8Array, word: number): number {
+  const word0 = words[word];
+  const word1 = words[word | 1];
+  const word2 = words[word | 2];
+  const word3 = words[word | 3];
   return (
     (masks[word0 & 0xffff] << 2 | masks[word0 >>> 16]) << 28 |
     (masks[word1 & 0xffff] << 2 | masks[word1 >>> 16]) << 24 |
@@ -101,18 +100,20 @@ function tokenizeLatin1(
   let tokens: number[] | undefined;
   for (let index = 2; ; index += 2) {
     const limit = base + end;
+    const wordLimit = limit + 3 >>> 2;
     groups: for (let cursor = base + offset; cursor < limit;) {
-      let group = cursor & ~15;
+      let word = cursor >>> 2 & ~3;
       let bits: number;
       let mask = -1 >>> (cursor & 15);
       do {
-        bits = createBitmap(words, masks, group) & mask;
+        bits = createBitmap(words, masks, word) & mask;
         mask = -1;
       }
-      while (!bits && (group += 16) < limit);
+      while (!bits && (word += 4) < wordLimit);
       if (!bits) {
         break;
       }
+      const group = word << 2;
       const groupEnd = group + 16;
       do {
         const markerOffset = group + Math.clz32(bits) - base;
@@ -198,10 +199,10 @@ function generateInlineTokenizer(
    * Bitmap bounds are physical, but rules advance the logical offset across segments.
    */
   const scanBitmap = [
-    `const l=b+e;let c=b+o;`,
-    `g:while(c<l){let g=c&~15,bs,m=-1>>>(c&15);`,
-    `do{bs=cb(w,ms,g)&m;m=-1}while(!bs&&(g+=16)<l);`,
-    `if(!bs)break;const ge=g+16;`,
+    `const l=b+e,wl=(l+3)>>>2;`,
+    `g:for(let c=b+o;c<l;){let i=(c>>>2)&~3,bs,m=-1>>>(c&15);`,
+    `do{bs=cb(w,ms,i)&m;m=-1}while(!bs&&(i+=4)<wl);`,
+    `if(!bs)break;const g=i*4,ge=g+16;`,
     `do{const mo=g+Math.clz32(bs)-b;if(mo>=e)break g;`,
     dispatch,
     `c=b+o;if(c>=ge)continue g;bs&=-1>>>(c&15)}`,
