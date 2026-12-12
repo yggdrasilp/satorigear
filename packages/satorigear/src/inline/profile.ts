@@ -34,10 +34,10 @@ export type InlineBuildRule =
   };
 
 export interface InlineFeature {
-  /** Recognize source ranges and append raw inline tokens. */
-  scans?: readonly InlineScanRule[];
   /** Participate in resolved delimiter pairing. */
   delimiters?: readonly DelimiterConfig[];
+  /** Recognize source ranges and append raw inline tokens. */
+  scans?: readonly InlineScanRule[];
   /** Build semantic nodes from the resolved token stream. */
   builds?: readonly InlineBuildRule[];
 }
@@ -52,18 +52,18 @@ export function createInlineProfile(
   features: readonly SyntaxFeature[],
   resolverOptions: InlineResolverOptions,
 ): InlineProfile {
-  const builds: (InlineBuilder | undefined)[] = [];
   const delimiters: DelimiterConfig[] = [];
   const scanRules: InlineScanRule[] = [];
+  const builds: (InlineBuilder | undefined)[] = [];
 
   for (const { inline } of features) {
-    if (inline?.scans) {
-      scanRules.push(...inline.scans);
-    }
     if (inline?.delimiters) {
       for (const config of inline.delimiters) {
         delimiters[config.token] = config;
       }
+    }
+    if (inline?.scans) {
+      scanRules.push(...inline.scans);
     }
     if (inline?.builds) {
       for (const rule of inline.builds) {
