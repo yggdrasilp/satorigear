@@ -250,7 +250,7 @@ export function resolveAutolinkLiterals(source: string, tokens: number[]): Inlin
 
     if (nextBoundary <= i) {
       nextBoundary = i + 1;
-      while (nextBoundary < count && inlineTokenKind(tokens, nextBoundary) < InlineRole.Leaf) {
+      while (nextBoundary < count && inlineTokenKind(tokens, nextBoundary) < InlineRole.Decorate) {
         nextBoundary++;
       }
       ceiling = nextBoundary < count ? inlineTokenStart(tokens, nextBoundary) : source.length;

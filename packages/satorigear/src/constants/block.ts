@@ -1,9 +1,9 @@
 // Structural roles index token ranges; inline content is represented by owned chunks.
 export const enum BlockRole {
   Raw,
-  Open = 1 << 6,
-  Close = 3 << 6,
-  Leaf = 4 << 6,
+  Leaf = 1 << 4,
+  Open = 2 << 4,
+  Close = 4 << 4,
 }
 
 export const enum BlockKind {
@@ -11,6 +11,12 @@ export const enum BlockKind {
   InlineChunk,
   PaddedInlineChunk,
   BlockComponentAttributes,
+
+  DirectNode = BlockRole.Leaf,
+  TableAlignNone,
+  TableAlignLeft,
+  TableAlignRight,
+  TableAlignCenter,
 
   Heading1Open = BlockRole.Open,
   Heading2Open,
@@ -43,10 +49,4 @@ export const enum BlockKind {
   TableRowClose,
   BlockComponentClose,
   BlockComponentSlotClose,
-
-  DirectNode = BlockRole.Leaf,
-  TableAlignNone,
-  TableAlignLeft,
-  TableAlignRight,
-  TableAlignCenter,
 }

@@ -99,7 +99,7 @@ export class BlockTokenStream implements DefinitionLookup {
     fields[field | BlockTokenField.End] = end;
     fields[field | BlockTokenField.Length] = 1;
     this.#fieldLength += BlockTokenField.Stride;
-    if (kind >= BlockRole.Open && kind < BlockRole.Leaf) {
+    if (kind >= BlockRole.Open) {
       this.#indexToken(field, kind);
     }
     if (meta) {

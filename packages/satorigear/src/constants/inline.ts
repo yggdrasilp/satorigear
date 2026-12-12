@@ -1,10 +1,10 @@
 // The high bits distinguish raw markers, text, leaves, pairs, and decorators.
 export const enum InlineRole {
   Raw,
-  Text = 1 << 6,
-  Leaf = 2 << 6,
-  Pair = 3 << 6,
-  Decorate = 4 << 6,
+  Text = 1 << 4,
+  Decorate = 2 << 4,
+  Leaf = 3 << 4,
+  Pair = 4 << 4,
 }
 
 export const enum InlineKind {
@@ -21,10 +21,12 @@ export const enum InlineKind {
   Escape = InlineRole.Text,
   Entity,
   Newline,
-  // An unmatched resource tail still decodes escapes and entities.
+  /** An unmatched resource tail still decodes escapes and entities. */
   LinkTail,
-  // Survives delimiter emission and resolves to `Autolink` or drops in the final pass.
+  /** Survives delimiter emission and resolves to {@link Autolink} or drops in the final pass. */
   AutolinkCandidate,
+
+  Attributes = InlineRole.Decorate,
 
   HardBreak = InlineRole.Leaf,
   CodeSpan,
@@ -55,6 +57,4 @@ export const enum InlineKind {
   InlineSpanClose,
   InlineComponentOpen,
   InlineComponentClose,
-
-  Attributes = InlineRole.Decorate,
 }

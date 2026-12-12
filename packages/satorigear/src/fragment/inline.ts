@@ -145,11 +145,11 @@ function appendTextRange(context: InlineBuildContext, output: InlineOutput, trim
   const end = inlineTokenCount(context.tokens);
   while (index < end) {
     const kind = inlineTokenKind(context.tokens, index);
-    if (kind >= InlineRole.Leaf && kind < InlineRole.Decorate) {
+    if (kind >= InlineRole.Leaf) {
       break;
     }
     const childStart = inlineTokenStart(context.tokens, index);
-    if (kind < InlineRole.Leaf) {
+    if (kind < InlineRole.Decorate) {
       const childEnd = inlineTokenEnd(context.tokens, index);
       if (kind === InlineKind.Newline) {
         appendTrimmedGap(context, output, childStart);
@@ -220,7 +220,7 @@ function buildFragment(context: InlineBuildContext, cursor: number, closer: Inli
     if (kind === closer) {
       break;
     }
-    if (kind < InlineRole.Leaf || kind >= InlineRole.Decorate) {
+    if (kind < InlineRole.Leaf) {
       if (output) {
         output.end = cursor;
         output.pendingText = void 0;
