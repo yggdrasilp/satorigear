@@ -23,6 +23,20 @@ describe("html", () => {
     });
   });
 
+  it("ends unfinished HTML at the last line of its block quote", () => {
+    for (const [open, close] of [["<!--", "-->"], ["<script>", "</SCRIPT>"]]) {
+      const source = `>\t${open}\r\n>\tbody\r\n\r\n${close}\r\n`;
+      expect(parser.parse(source).children[0]).toMatchObject({
+        type: "blockquote",
+        children: [{
+          type: "html",
+          value: `  ${open}\n  body\n`,
+          position: { end: { line: 3, column: 1 } },
+        }],
+      });
+    }
+  });
+
   it("keeps an unfinished inline comment as text", () => {
     const document = parser.createDocument("before <!-- *draft*");
     expect(document.tree).toEqual(parser.parse(document.source));

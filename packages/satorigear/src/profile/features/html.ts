@@ -26,23 +26,17 @@ function findHtmlBlockEnd(
   contentOffset: number,
   terminator: string | RegExp,
 ): number {
-  const lastEnd = lines.end(lines.length - 1);
-  for (let line = start, searchFrom = contentOffset; searchFrom < lastEnd; searchFrom = lines.start(line)) {
-    let hit: number;
-    let hitEnd: number;
-    if (typeof terminator === "string") {
-      hit = source.indexOf(terminator, searchFrom);
-      hitEnd = hit + terminator.length;
-    }
-    else {
-      terminator.lastIndex = searchFrom;
-      hit = terminator.exec(source)?.index ?? -1;
-      hitEnd = terminator.lastIndex;
-    }
-    if (hit < 0 || hitEnd > lastEnd) {
+  // An unclosed block can search only as far as its enclosing container.
+  source = source.slice(0, lines.next(lines.length - 1));
+  for (let line = start, searchFrom = contentOffset; searchFrom < source.length; searchFrom = lines.start(line)) {
+    // Every terminator fits on one line, so any matched character identifies it.
+    const hit = typeof terminator === "string"
+      ? source.indexOf(terminator, searchFrom)
+      : findPatternEnd(source, searchFrom, terminator) - 1;
+    if (hit < 0) {
       return -1;
     }
-    while (lines.end(line) < hitEnd) {
+    while (lines.end(line) <= hit) {
       line++;
     }
     if (hit >= lines.start(line)) {
@@ -152,17 +146,16 @@ export const feature: SyntaxFeature = {
               end++;
             }
           }
-          const value = lines.text(source, start, end, unterminated);
           const last = end - 1;
           return {
             node: {
               type: "html",
-              value,
+              value: lines.text(source, start, end, unterminated),
               position: void 0,
             },
             nextLine: end,
             start: lines.start(start),
-            end: value.endsWith("\n") ? lines.next(last) : lines.end(last),
+            end: unterminated ? lines.next(last) : lines.end(last),
           };
         },
       },

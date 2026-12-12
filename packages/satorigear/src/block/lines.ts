@@ -388,7 +388,9 @@ export class BlockLines implements SourceLocator {
     const trailing = includesEnding && this.end(last) < this.next(last);
     const parts = new Array<string>(trailing ? count + 1 : count);
     for (let line = start; line < end; line++) {
-      parts[line - start] = " ".repeat(this.prefixColumns(line)) + source.slice(this.start(line), this.end(line));
+      const text = source.slice(this.start(line), this.end(line));
+      const columns = this.prefixColumns(line);
+      parts[line - start] = columns ? " ".repeat(columns) + text : text;
     }
     if (trailing) {
       parts[count] = "";
