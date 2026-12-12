@@ -55,7 +55,7 @@ export const feature: SyntaxFeature = {
           }
           const chunkStart = contentStart > spaceEnd
             ? contentStart
-            : Math.min(spaceEnd, lineStart + Math.max(0, 3 - prefixColumns));
+            : Math.min(spaceEnd, lineStart + 3 - prefixColumns);
           const previousEnd = lines.next(index - 1);
           if (!hasPaddedLineFeed) {
             let padded = chunkStart < spaceEnd;
