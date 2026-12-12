@@ -77,7 +77,7 @@ export const inlineScans: InlineFeature["scans"] = [
         InlineKind.Attributes,
         start,
         end,
-        start > 0 && isSpaceTabOrLineEnding(source.charCodeAt(start - 1))
+        isSpaceTabOrLineEnding(source.charCodeAt(start - 1))
           ? AttributeFlag.Detached
           : 0,
       );
@@ -115,19 +115,15 @@ export const inlineBuilds: InlineFeature["builds"] = [
         return false;
       }
       const flags = inlineTokenData(context.tokens, tokenIndex);
-      const terminal = Boolean(flags & AttributeFlag.Terminal);
-      const detached = Boolean(flags & AttributeFlag.Detached);
+      const terminal = flags & AttributeFlag.Terminal;
+      const detached = flags & AttributeFlag.Detached;
       const owner = terminal && (
         detached || previous.type === "text" || target.attributes !== void 0
       )
         ? target
         : previous;
-      // mdast extensions may declare unrelated `attributes` shapes; this parser only emits ours.
-      owner.attributes = parseAttributes(
-        context.view.text,
-        inlineTokenStart(context.tokens, tokenIndex),
-        owner.attributes,
-      );
+      const start = inlineTokenStart(context.tokens, tokenIndex);
+      owner.attributes = parseAttributes(context.view.text, start, owner.attributes);
       if (owner === previous) {
         previous.position!.end = context.locator.locationAt(sourceSpan.end);
       }

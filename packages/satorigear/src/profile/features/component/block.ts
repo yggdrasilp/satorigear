@@ -31,7 +31,7 @@ function closingBracket(source: string, start: number, limit: number): number | 
   let depth = 0;
   for (let offset = start + 1; offset < limit; offset++) {
     const code = source.charCodeAt(offset);
-    if (code === Character.ReverseSolidus && offset + 1 < limit) {
+    if (code === Character.ReverseSolidus) {
       offset++;
     }
     else if (code === Character.LeftSquareBracket) {

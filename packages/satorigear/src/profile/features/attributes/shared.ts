@@ -46,7 +46,7 @@ function scanQuoted(source: string, offset: number, limit: number): number {
     if (code === Character.LineFeed || code === Character.CarriageReturn) {
       break;
     }
-    offset += code === Character.ReverseSolidus && offset + 1 < limit ? 2 : 1;
+    offset += code === Character.ReverseSolidus ? 2 : 1;
   }
   return -1;
 }
@@ -58,7 +58,7 @@ function scanBracketed(source: string, offset: number, limit: number): number {
     if (code === Character.LineFeed || code === Character.CarriageReturn) {
       break;
     }
-    if (code === Character.ReverseSolidus && offset + 1 < limit) {
+    if (code === Character.ReverseSolidus) {
       offset += 2;
       continue;
     }

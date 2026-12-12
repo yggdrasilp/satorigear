@@ -10,7 +10,7 @@ function atxMarkerEnd(source: string, markerOffset: number, lineEnd: number): nu
   let code: number;
   while (
     code = source.charCodeAt(markerEnd),
-    markerEnd < lineEnd && markerEnd - markerOffset < 6 && code === Character.NumberSign
+    markerEnd - markerOffset < 6 && code === Character.NumberSign
   ) {
     markerEnd++;
   }
@@ -33,7 +33,7 @@ export function setextMarkerAt(
   }
   let offset = markerOffset + 1;
   let code: number;
-  while (code = source.charCodeAt(offset), offset < lineEnd && code === marker) {
+  while (code = source.charCodeAt(offset), code === marker) {
     offset++;
   }
   // The run's last read already tells whether trailing whitespace remains.

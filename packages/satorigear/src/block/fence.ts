@@ -134,8 +134,7 @@ function physicalFenceContent(
   indent: number,
   normalizeEndings: boolean,
 ): string {
-  const firstOffset = lines.next(start);
-  let content = source.slice(firstOffset, last > start ? lines.end(last) : firstOffset);
+  let content = source.slice(lines.next(start), lines.end(last));
   if (normalizeEndings) {
     content = lines.normalizeLineEndings(content);
   }

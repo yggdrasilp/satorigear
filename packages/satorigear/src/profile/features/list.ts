@@ -41,7 +41,6 @@ function listMarkerAt(
     return;
   }
   const marker = source.charCodeAt(contentOffset);
-  const lineEnd = lines.end(index);
   let delimiter: number;
   let markerEnd = contentOffset + 1;
   if (
@@ -57,7 +56,7 @@ function listMarkerAt(
     }
     while (
       delimiter = source.charCodeAt(markerEnd),
-      markerEnd < lineEnd && markerEnd - contentOffset < 9 && isAsciiDigit(delimiter)
+      markerEnd - contentOffset < 9 && isAsciiDigit(delimiter)
     ) {
       markerEnd++;
     }
@@ -67,6 +66,7 @@ function listMarkerAt(
     markerEnd++;
   }
 
+  const lineEnd = lines.end(index);
   const padding = source.charCodeAt(markerEnd);
   if (markerEnd < lineEnd && padding !== Character.Space && padding !== Character.CharacterTabulation) {
     return;
@@ -407,7 +407,7 @@ export function feature(taskList = false): SyntaxFeature {
           },
           interrupt(source, lines, index, contentOffset) {
             interruptingMarker.lastIndex = contentOffset;
-            return interruptingMarker.test(source) && interruptingMarker.lastIndex <= lines.end(index);
+            return interruptingMarker.test(source);
           },
           start: taskList ? taskListStart : listStart,
         },

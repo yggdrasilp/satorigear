@@ -46,7 +46,7 @@ function scanMultilineLabel(
     const limit = Math.min(lineEnd, lineStart + remaining + 1);
     while (offset < limit) {
       const code = source.charCodeAt(offset);
-      if (code === Character.ReverseSolidus && offset + 1 < lineEnd) {
+      if (code === Character.ReverseSolidus) {
         offset += 2;
         continue;
       }
@@ -110,7 +110,7 @@ function scanTitle(
     const lineEnd = lines.end(lineIndex);
     while (offset < lineEnd) {
       const code = source.charCodeAt(offset);
-      if (code === Character.ReverseSolidus && offset + 1 < lineEnd) {
+      if (code === Character.ReverseSolidus) {
         offset += 2;
         continue;
       }
