@@ -115,7 +115,6 @@ function emitTableRow(
   tokens.push(BlockKind.TableRowOpen, contentOffset, contentOffset);
   let contentStart = contentOffset;
   let spanStart = contentOffset;
-  let lastPipe = -1;
   if (nextPipe !== -1 && nextPipe < contentOffset) {
     nextPipe = source.indexOf("|", contentOffset);
   }
@@ -125,7 +124,6 @@ function emitTableRow(
     if (isEscapedPipe(source, contentOffset, pipe)) {
       continue;
     }
-    lastPipe = pipe;
     if (pipe === contentOffset) {
       contentStart++;
       continue;
@@ -134,7 +132,7 @@ function emitTableRow(
     spanStart = pipe;
     contentStart = pipe + 1;
   }
-  if (lastPipe !== visibleEnd - 1) {
+  if (contentStart !== visibleEnd) {
     emitTableCell(source, tokens, spanStart, contentStart, lineEnd);
   }
   tokens.push(BlockKind.TableRowClose, lineEnd, lineEnd);
