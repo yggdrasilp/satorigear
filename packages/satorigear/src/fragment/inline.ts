@@ -331,14 +331,14 @@ export function buildInlineFragment(tokenStart: number, context: BlockBuildConte
   }
   else {
     const blockTokens = context.structure.tokens;
-    const nodeLength = blockTokens.nodeLength(tokenStart);
-    const chunkKind = nodeLength > 1 ? blockTokens.kind(tokenStart + 1) : BlockKind.None;
-    if (chunkKind !== BlockKind.InlineChunk && chunkKind !== BlockKind.PaddedInlineChunk) {
+    const chunkKind = blockTokens.kind(tokenStart + 1);
+    if (chunkKind === BlockKind.None) {
       return {
         children: [],
       };
     }
 
+    const nodeLength = blockTokens.nodeLength(tokenStart);
     const hasPaddedLineFeed = chunkKind === BlockKind.PaddedInlineChunk;
     if (nodeLength === 2) {
       const chunkStart = blockTokens.start(tokenStart + 1);
