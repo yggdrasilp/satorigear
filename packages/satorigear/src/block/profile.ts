@@ -64,10 +64,10 @@ export interface BlockFeature {
 
 export interface BlockProfile {
   builds: readonly (BlockNodeBuilder | undefined)[];
-  starts: readonly (BlockStart | undefined)[];
-  unwraps: readonly (BlockUnwrap | undefined)[];
   fallback: BlockStart | undefined;
-  interrupt: BlockInterrupt;
+  unwraps: readonly (BlockUnwrap | undefined)[];
+  interrupts: readonly (BlockInterrupt | undefined)[];
+  starts: readonly (BlockStart | undefined)[];
 }
 
 function prependStart(start: BlockStart, next: BlockStart | undefined): BlockStart {
@@ -161,14 +161,11 @@ export function createBlockProfile(features: readonly SyntaxFeature[]): BlockPro
   }
 
   // Spread materializes missing codes as undefined in the dispatch tables.
-  const chains = [...interrupts];
   return {
     builds,
-    starts: [...starts],
-    unwraps: [...unwraps],
     fallback,
-    interrupt: (source, lines, index, offset) => (
-      offset >= 0 && chains[source.charCodeAt(offset)]?.(source, lines, index, offset) || false
-    ),
+    unwraps: [...unwraps],
+    interrupts: [...interrupts],
+    starts: [...starts],
   };
 }

@@ -43,12 +43,16 @@ export class BlockScanner {
   readonly records = new BlockRecords();
   readonly tokens = new BlockTokenStream();
   readonly builds: BlockProfile["builds"];
-  readonly startsInterruptingBlock: BlockProfile["interrupt"];
 
   constructor(profile: BlockProfile) {
     this.#profile = profile;
     this.builds = profile.builds;
-    this.startsInterruptingBlock = profile.interrupt;
+  }
+
+  startsInterruptingBlock(source: string, lines: BlockLines, index: number, offset: number): boolean {
+    return offset >= 0
+      && this.#profile.interrupts[source.charCodeAt(offset)]?.(source, lines, index, offset)
+      || false;
   }
 
   endsWithParagraphLeaf(source: string, lines: BlockLines, index: number): boolean {
