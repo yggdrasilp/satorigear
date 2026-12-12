@@ -101,8 +101,8 @@ function tokenizeLatin1(
   let tokens: number[] | undefined;
   for (let index = 2; ; index += 2) {
     const limit = base + end;
-    let cursor = base + offset;
-    groups: for (let group = cursor & ~15; cursor < limit;) {
+    groups: for (let cursor = base + offset; cursor < limit;) {
+      let group = cursor & ~15;
       let bits: number;
       let mask = -1 >>> (cursor & 15);
       do {
@@ -124,13 +124,12 @@ function tokenizeLatin1(
         offset = next > markerOffset ? next : markerOffset + 1;
         cursor = base + offset;
         if (cursor >= groupEnd) {
-          break;
+          continue groups;
         }
         bits &= -1 >>> (cursor & 15);
       }
       while (bits);
-      cursor = Math.max(cursor, groupEnd);
-      group = cursor & ~15;
+      cursor = groupEnd;
     }
     if (contiguous || index >= mapping.length) {
       return tokens ?? emptyArray;
@@ -200,13 +199,13 @@ function generateInlineTokenizer(
    */
   const scanBitmap = [
     `const l=b+e;let c=b+o;`,
-    `g:for(let g=c&~15;c<l;){let bs,m=-1>>>(c&15);`,
+    `g:while(c<l){let g=c&~15,bs,m=-1>>>(c&15);`,
     `do{bs=cb(w,ms,g)&m;m=-1}while(!bs&&(g+=16)<l);`,
     `if(!bs)break;const ge=g+16;`,
     `do{const mo=g+Math.clz32(bs)-b;if(mo>=e)break g;`,
     dispatch,
-    `c=b+o;if(c>=ge)break;bs&=-1>>>(c&15)`,
-    `}while(bs);c=Math.max(c,ge);g=c&~15}`,
+    `c=b+o;if(c>=ge)continue g;bs&=-1>>>(c&15)}`,
+    `while(bs);c=ge}`,
   ].join("");
 
   return Function(...Object.keys(bindings), [
