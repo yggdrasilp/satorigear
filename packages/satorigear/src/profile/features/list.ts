@@ -195,14 +195,12 @@ const buildListItem: BlockNodeBuilder<ListItem> = (tokenStart, context) => {
   };
 };
 
-function listStartNumber(
-  source: string,
-  tokens: BlockTokenStream,
-  tokenStart: number,
-): number {
-  // The ordered marker span is exactly its digits plus one delimiter character.
-  const digits = source.slice(tokens.start(tokenStart), tokens.end(tokenStart) - 1);
-  return Number(digits);
+function listStartNumber(source: string, start: number, end: number): number {
+  let value = 0;
+  for (let offset = start; offset < end; offset++) {
+    value = value * 10 + source.charCodeAt(offset) - Character.DigitZero;
+  }
+  return value;
 }
 
 function createBuildList(ordered: boolean): BlockNodeBuilder<List> {
@@ -214,7 +212,7 @@ function createBuildList(ordered: boolean): BlockNodeBuilder<List> {
     return {
       type: "list",
       ordered,
-      start: ordered ? listStartNumber(context.source, tokens, tokenStart) : null,
+      start: ordered ? listStartNumber(context.source, start.offset, tokens.end(tokenStart) - 1) : null,
       spread: tokens.kind(close) === BlockKind.ListSpreadClose,
       children,
       position: {
