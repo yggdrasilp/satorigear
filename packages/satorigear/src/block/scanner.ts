@@ -270,7 +270,7 @@ export class BlockScanner {
         if (code !== Character.Space && code !== Character.CharacterTabulation) {
           break;
         }
-        columns += code === Character.Space ? 1 : tabWidthAt(source, contentOffset);
+        columns += code === Character.CharacterTabulation && columns < 3 ? tabWidthAt(source, contentOffset) : 1;
         contentOffset++;
       }
       if (contentOffset === lineEnd) {

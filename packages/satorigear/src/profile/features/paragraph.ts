@@ -31,20 +31,14 @@ export const feature: SyntaxFeature = {
           let contentStart = spaceEnd;
           let columns = prefixColumns + spaceEnd - lineStart;
           if (spaceEnd < lineEnd && first === Character.CharacterTabulation) {
-            while (contentStart < lineEnd) {
-              const code = source.charCodeAt(contentStart);
-              if (code === Character.Space) {
-                columns++;
-              }
-              else if (code === Character.CharacterTabulation) {
-                columns += tabWidthAt(source, contentStart);
-              }
-              else {
-                first = code;
-                break;
-              }
-              contentStart++;
+            do {
+              // After three columns, any further indentation prevents a paragraph interruption.
+              columns += first === Character.CharacterTabulation && columns < 3
+                ? tabWidthAt(source, contentStart)
+                : 1;
+              first = source.charCodeAt(++contentStart);
             }
+            while (contentStart < lineEnd && (first === Character.Space || first === Character.CharacterTabulation));
           }
           if (contentStart === lineEnd) {
             break;
