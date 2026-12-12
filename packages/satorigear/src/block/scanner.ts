@@ -440,8 +440,7 @@ class BlockRecords {
   #reserve(count: number): Int32Array {
     const required = count * BlockRecordField.Stride;
     if (required > this.#fields.length) {
-      const used = this.length * BlockRecordField.Stride;
-      this.#fields = growInt32Array(this.#fields, used, required, 16 * BlockRecordField.Stride);
+      this.#fields = growInt32Array(this.#fields, required, 16 * BlockRecordField.Stride);
     }
     return this.#fields;
   }

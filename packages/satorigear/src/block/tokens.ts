@@ -270,7 +270,7 @@ export class BlockTokenStream implements DefinitionLookup {
   #reserve(length: number): Int32Array {
     if (length > this.#fields.length) {
       const initial = BlockTokenCapacity.Initial * BlockTokenField.Stride;
-      this.#fields = growInt32Array(this.#fields, this.#fieldLength, length, initial);
+      this.#fields = growInt32Array(this.#fields, length, initial);
     }
     return this.#fields;
   }

@@ -1,13 +1,13 @@
 export const emptyArray: ReadonlyArray<any> = [];
 export const emptySet: ReadonlySet<any> = new Set();
 
-export function growInt32Array(current: Int32Array, used: number, required: number, initial: number): Int32Array {
+export function growInt32Array(current: Int32Array, required: number, initial: number): Int32Array {
   let capacity = Math.max(initial, current.length * 2);
   while (capacity < required) {
     capacity *= 2;
   }
   const next = new Int32Array(capacity);
-  next.set(current.subarray(0, used));
+  next.set(current);
   return next;
 }
 
