@@ -24,21 +24,19 @@ export const feature: SyntaxFeature = {
           const lineEnd = lines.end(index);
           const prefixColumns = lines.prefixColumns(index);
           let spaceEnd = lineStart;
-          let first = source.charCodeAt(spaceEnd);
-          while (spaceEnd < lineEnd && first === Character.Space) {
-            first = source.charCodeAt(++spaceEnd);
+          let first: number;
+          while (first = source.charCodeAt(spaceEnd), first === Character.Space) {
+            spaceEnd++;
           }
           let contentStart = spaceEnd;
           let columns = prefixColumns + spaceEnd - lineStart;
-          if (spaceEnd < lineEnd && first === Character.CharacterTabulation) {
+          if (first === Character.CharacterTabulation) {
             do {
               // After three columns, any further indentation prevents a paragraph interruption.
-              columns += first === Character.CharacterTabulation && columns < 3
-                ? tabWidthAt(source, contentStart)
-                : 1;
+              columns += first === Character.CharacterTabulation && columns < 3 ? tabWidthAt(source, contentStart) : 1;
               first = source.charCodeAt(++contentStart);
             }
-            while (contentStart < lineEnd && (first === Character.Space || first === Character.CharacterTabulation));
+            while (first === Character.Space || first === Character.CharacterTabulation);
           }
           if (contentStart === lineEnd) {
             break;

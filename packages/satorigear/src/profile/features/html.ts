@@ -79,14 +79,13 @@ function htmlTerminator(
     return;
   }
   let tagEnd = tagStart + 1;
-  while (tagEnd < lineEnd) {
-    const charCode = source.charCodeAt(tagEnd);
-    if (!isAsciiAlphaNumeric(charCode) && charCode !== Character.HyphenMinus) {
-      break;
-    }
+  let delimiter: number;
+  while (
+    delimiter = tagEnd < lineEnd ? source.charCodeAt(tagEnd) : 0,
+    isAsciiAlphaNumeric(delimiter) || delimiter === Character.HyphenMinus
+  ) {
     tagEnd++;
   }
-  const delimiter = tagEnd < lineEnd ? source.charCodeAt(tagEnd) : 0;
   if (
     delimiter !== 0 &&
     delimiter !== Character.Space &&

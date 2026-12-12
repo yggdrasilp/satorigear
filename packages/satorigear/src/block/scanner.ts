@@ -252,26 +252,22 @@ export class BlockScanner {
       }
     }
     while (index < lines.length) {
-      let start = lines.start(index);
-      let lineEnd = lines.end(index);
-      while (start === lineEnd) {
+      let start: number;
+      let lineEnd: number;
+      while (start = lines.start(index), lineEnd = lines.end(index), start === lineEnd) {
         if (++index === lines.length) {
           return;
         }
-        start = lines.start(index);
-        lineEnd = lines.end(index);
       }
       // Scan leading whitespace once to distinguish blank lines from block indent.
-      let contentOffset = start;
+      let contentOffset = start - 1;
       let columns = physicallyContiguous ? 0 : lines.prefixColumns(index);
-      let code = Character.VirtualBlockIndent;
-      while (contentOffset < lineEnd) {
-        code = source.charCodeAt(contentOffset);
-        if (code !== Character.Space && code !== Character.CharacterTabulation) {
-          break;
-        }
-        columns += code === Character.CharacterTabulation && columns < 3 ? tabWidthAt(source, contentOffset) : 1;
-        contentOffset++;
+      let code: number;
+      while (
+        code = source.charCodeAt(++contentOffset),
+        code === Character.Space || code === Character.CharacterTabulation
+      ) {
+        columns += code === Character.Space || columns >= 3 ? 1 : tabWidthAt(source, contentOffset);
       }
       if (contentOffset === lineEnd) {
         index++;

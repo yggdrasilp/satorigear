@@ -358,14 +358,13 @@ export function createInlineResolver(
         break;
       }
       let close = start + 1;
-      while (close < end) {
-        const inner = inlineTokenKind(tokens, close);
-        if (inner < InlineRole.Text || inner === InlineKind.LinkTail || inner === InlineKind.AutolinkCandidate) {
-          break;
-        }
+      let closing: number;
+      while (
+        closing = close === end ? InlineKind.None : inlineTokenKind(tokens, close),
+        closing >= InlineRole.Text && closing !== InlineKind.LinkTail && closing !== InlineKind.AutolinkCandidate
+      ) {
         close++;
       }
-      const closing = close === end ? InlineKind.None : inlineTokenKind(tokens, close);
       const resource = closing === InlineKind.LinkTail;
       if (
         closing !== InlineKind.None && !resource && (

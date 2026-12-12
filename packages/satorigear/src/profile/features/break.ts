@@ -38,10 +38,9 @@ export function isThematicBreak(
 
 function scanHardBreak(source: string, start: number, tokens: number[]): number {
   let from = start;
-  let before = source.charCodeAt(from - 1);
-  while (before === Character.Space) {
+  let before: number;
+  while (before = source.charCodeAt(from - 1), before === Character.Space) {
     from--;
-    before = source.charCodeAt(from - 1);
   }
   // Two trailing spaces already form an explicit break that starts after any tab.
   if (before === Character.CharacterTabulation && start - from < 2) {

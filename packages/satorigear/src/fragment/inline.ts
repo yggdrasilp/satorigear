@@ -214,8 +214,8 @@ function buildFragment(context: InlineBuildContext, cursor: number, closer: Inli
   const end = inlineTokenCount(tokens);
   let children: PhrasingContent[] | undefined;
   let output: InlineOutput | undefined;
-  while (context.tokenIndex < end) {
-    const index = context.tokenIndex;
+  let index: number;
+  while (index = context.tokenIndex, index < end) {
     const kind = inlineTokenKind(tokens, index);
     if (kind === closer) {
       break;
@@ -279,7 +279,7 @@ function buildFragment(context: InlineBuildContext, cursor: number, closer: Inli
     );
     cursor = endOffset;
   }
-  let tail = context.tokenIndex < end ? inlineTokenStart(tokens, context.tokenIndex) : context.view.text.length;
+  let tail = index < end ? inlineTokenStart(tokens, index) : context.view.text.length;
   if (cursor < tail && trimEnd) {
     tail = trimLineWhitespaceEnd(context.view.text, cursor, tail);
   }

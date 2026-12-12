@@ -55,13 +55,11 @@ function listMarkerAt(
     if (!isAsciiDigit(marker)) {
       return;
     }
-    delimiter = source.charCodeAt(markerEnd);
     while (
-      markerEnd < lineEnd &&
-      markerEnd - contentOffset < 9 &&
-      isAsciiDigit(delimiter)
+      delimiter = source.charCodeAt(markerEnd),
+      markerEnd < lineEnd && markerEnd - contentOffset < 9 && isAsciiDigit(delimiter)
     ) {
-      delimiter = source.charCodeAt(++markerEnd);
+      markerEnd++;
     }
     if (delimiter !== Character.FullStop && delimiter !== Character.RightParenthesis) {
       return;
@@ -256,10 +254,10 @@ const listStart: BlockStart = (source, lines, tokens, start, contentOffset, cont
   const listOpen = ordered ? BlockKind.OrderedListOpen : BlockKind.UnorderedListOpen;
   tokens.push(listOpen, marker.offset, marker.end);
   let index = start;
-  let listEnd = marker.end;
+  let listEnd: number;
   let listSpread = false;
   let trailingBlank = false;
-  while (marker?.delimiter === delimiter) {
+  do {
     let sibling: ListMarker | undefined;
     // A trailing blank affects the list only when another sibling follows it.
     listSpread ||= trailingBlank;
@@ -315,12 +313,12 @@ const listStart: BlockStart = (source, lines, tokens, start, contentOffset, cont
       context.scanBlockLines(source, itemLines, tokens);
     }
     // Close positions exclude the terminal line ending; outer list scans retain it.
-    const itemEnd = itemLines.end(itemLines.length - 1);
+    listEnd = itemLines.end(itemLines.length - 1);
     // A frame's blank-separation summary is known only when its close is emitted.
-    tokens.push(itemSpread ? BlockKind.ListItemSpreadClose : BlockKind.ListItemClose, itemEnd, itemEnd);
-    listEnd = itemEnd;
+    tokens.push(itemSpread ? BlockKind.ListItemSpreadClose : BlockKind.ListItemClose, listEnd, listEnd);
     marker = sibling;
   }
+  while (marker?.delimiter === delimiter);
   tokens.push(listSpread ? BlockKind.ListSpreadClose : BlockKind.ListClose, listEnd, listEnd);
   return index;
 };
@@ -334,11 +332,13 @@ const taskListStart: BlockStart = (source, lines, tokens, start, contentOffset, 
   // List node lengths jump over nested frames; task variants refine direct item kinds in place.
   for (let item = listToken + 1; item < tokens.length - 1; item += tokens.nodeLength(item)) {
     let paragraph = item + 1;
-    let contentKind = tokens.kind(paragraph);
+    let contentKind: BlockKind;
     // Link definition leaves do not count as the item's first content block.
-    while (contentKind === BlockKind.DirectNode && tokens.node(paragraph)?.type === "definition") {
+    while (
+      contentKind = tokens.kind(paragraph),
+      contentKind === BlockKind.DirectNode && tokens.node(paragraph)?.type === "definition"
+    ) {
       paragraph += tokens.nodeLength(paragraph);
-      contentKind = tokens.kind(paragraph);
     }
     if (contentKind !== BlockKind.ParagraphOpen) {
       continue;
