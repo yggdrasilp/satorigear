@@ -71,7 +71,8 @@ export class DocumentImpl implements Document {
     this.#blockScanner = new BlockScanner(profile.block);
     this.#source = this.#blockScanner.scan(source);
     this.#regionState = new InlineRegionState(profile.inline, this.#blockScanner);
-    this.#updateTree(this.#regionState.update(this.#source));
+    this.#regionState.scan(this.#source);
+    this.#updateTree(emptyArray);
   }
 
   get source(): string {

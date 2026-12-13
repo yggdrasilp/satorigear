@@ -1,6 +1,6 @@
 import { BlockTokenIndex, type DefinitionLookup } from "../block/tokens.ts";
 import { BlockKind } from "../constants/block.ts";
-import { emptyArray, emptySet, shiftTail } from "../primitives.ts";
+import { emptyArray, shiftTail } from "../primitives.ts";
 import { SourceView } from "../source-view.ts";
 import type { BlockScanChange, BlockStructure } from "../block/scanner.ts";
 import type { InlineProfile } from "./profile.ts";
@@ -122,12 +122,9 @@ export class InlineRegionState implements DefinitionLookup {
   }
 
   #resolve(region: InlineRegion, rawTokens: InlineTokenStream): void {
-    this.#detach(region);
     this.#resolving = region;
     try {
-      region.tokens = rawTokens.length
-        ? this.#profile.resolve(region.text, rawTokens, this)
-        : rawTokens;
+      region.tokens = this.#profile.resolve(region.text, rawTokens, this);
       region.rawTokens = region.dependencies ? rawTokens : emptyArray;
     }
     finally {
@@ -135,34 +132,9 @@ export class InlineRegionState implements DefinitionLookup {
     }
   }
 
-  update(source: string, change?: BlockScanChange): readonly number[] {
-    const structure = this.#structure;
-    const tokens = structure.tokens;
-    const regions = this.#regions.entries;
-    const rebuildStart = change?.rebuildStart ?? 0;
-    const newRecordEnd = change?.newRecordEnd ?? structure.records.length;
-    const offsetDelta = change?.offsetDelta ?? 0;
-    const tokenChange = change?.tokenChange;
-    let oldStart = tokenChange?.oldStart ?? 0;
-    const oldEnd = tokenChange?.oldEnd ?? 0;
-    const newEnd = tokenChange?.newEnd ?? tokens.length;
-    // A cell's header can match even when its content becomes empty.
-    while (oldStart < tokens.length && tokens.kind(oldStart) <= BlockKind.PaddedInlineChunk) {
-      oldStart--;
-    }
-    const suffixTokenDelta = newEnd - oldEnd;
-    const definitionMembershipChanges = tokenChange?.definitionMembershipChanges ?? emptySet;
-
-    // 1. Detach replaced regions in [oldStart, oldEnd).
-    const regionStart = change ? this.#regions.indexAt(oldStart) : 0;
-    let regionEnd = regionStart;
-    while (regionEnd < regions.length && regions[regionEnd].tokenStart < oldEnd) {
-      this.#detach(regions[regionEnd++]);
-    }
-
-    // 2. Tokenize and resolve only newly emitted inline frames in [oldStart, newEnd).
-    let inserted: InlineRegion[] | undefined;
-    for (let token = oldStart; token < newEnd; token++) {
+  #scan(source: string, start: number, end: number, target: InlineRegion[], initial: boolean): void {
+    const tokens = this.#structure.tokens;
+    for (let token = start; token < end; token++) {
       const nodeLength = tokens.nodeLength(token);
       const chunkKind = nodeLength > 1 ? tokens.kind(token + 1) : BlockKind.None;
       if (chunkKind !== BlockKind.InlineChunk && chunkKind !== BlockKind.PaddedInlineChunk) {
@@ -175,38 +147,58 @@ export class InlineRegionState implements DefinitionLookup {
       const rawTokens = this.#profile.tokenize(
         region.text,
         hasPaddedLineFeed,
-        hasPaddedLineFeed || change !== void 0 ? void 0 : region.mappings,
+        hasPaddedLineFeed || !initial ? void 0 : region.mappings,
       );
-      this.#resolve(region, rawTokens);
-      if (change) {
-        inserted?.push(region) ?? (
-          inserted = [region]
-        );
+      if (rawTokens.length) {
+        this.#resolve(region, rawTokens);
       }
-      else {
-        regions.push(region);
-      }
+      target.push(region);
       token += nodeLength - 1;
     }
+  }
+
+  scan(source: string): void {
+    this.#scan(source, 0, this.#structure.tokens.length, this.#regions.entries, true);
+  }
+
+  update(source: string, change: BlockScanChange): readonly number[] {
+    const structure = this.#structure;
+    const tokens = structure.tokens;
+    const regions = this.#regions.entries;
+    const { rebuildStart, newRecordEnd, offsetDelta, tokenChange } = change;
+    const { oldEnd, newEnd, definitionMembershipChanges } = tokenChange;
+    // A cell's header can match even when its content becomes empty.
+    let oldStart = tokenChange.oldStart;
+    while (oldStart < tokens.length && tokens.kind(oldStart) <= BlockKind.PaddedInlineChunk) {
+      oldStart--;
+    }
+    const suffixTokenDelta = newEnd - oldEnd;
+
+    // 1. Detach replaced regions in [oldStart, oldEnd).
+    const regionStart = this.#regions.indexAt(oldStart);
+    let regionEnd = regionStart;
+    while (regionEnd < regions.length && regions[regionEnd].tokenStart < oldEnd) {
+      this.#detach(regions[regionEnd++]);
+    }
+
+    // 2. Tokenize and resolve only newly emitted inline frames in [oldStart, newEnd).
+    const inserted: InlineRegion[] = [];
+    this.#scan(source, oldStart, newEnd, inserted, false);
 
     // 3. Splice inserted regions into place and shift surviving suffix regions.
-    let newRegionEnd = regions.length;
-    if (change) {
-      const insertedLength = inserted?.length ?? 0;
-      newRegionEnd = regionStart + insertedLength;
-      shiftTail(regions, regionEnd, newRegionEnd);
-      for (let index = 0; index < insertedLength; index++) {
-        regions[regionStart + index] = inserted![index];
-      }
-      if (offsetDelta || suffixTokenDelta) {
-        for (let index = newRegionEnd; index < regions.length; index++) {
-          const region = regions[index];
-          if (suffixTokenDelta) {
-            region.tokenStart += suffixTokenDelta;
-          }
-          if (offsetDelta) {
-            region.shift(offsetDelta);
-          }
+    const newRegionEnd = regionStart + inserted.length;
+    shiftTail(regions, regionEnd, newRegionEnd);
+    for (let index = 0; index < inserted.length; index++) {
+      regions[regionStart + index] = inserted[index];
+    }
+    if (offsetDelta || suffixTokenDelta) {
+      for (let index = newRegionEnd; index < regions.length; index++) {
+        const region = regions[index];
+        if (suffixTokenDelta) {
+          region.tokenStart += suffixTokenDelta;
+        }
+        if (offsetDelta) {
+          region.shift(offsetDelta);
         }
       }
     }
@@ -233,6 +225,7 @@ export class InlineRegionState implements DefinitionLookup {
             continue;
           }
           const wasWildcard = region.dependencies === definitionAny;
+          this.#detach(region);
           this.#resolve(region, region.rawTokens);
           if (!wasWildcard || region.depends(definitionMembershipChanges)) {
             const blockIndex = records.indexAt(region.tokenStart);
