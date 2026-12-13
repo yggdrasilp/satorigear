@@ -198,9 +198,9 @@ export class BlockScanner {
       );
       const tokenDelta = tokenChange.newEnd - tokenChange.oldEnd;
       // Record boundaries remain in old coordinates until suffix shifting below.
-      const oldRecordStart = records.indexAt(tokenChange.oldStart);
+      const oldRecordStart = records.indexAt(tokenChange.oldStart, stableBlockCount, oldRecordEnd);
       const changedOldEnd = tokenChange.oldEnd > records.tokenStart(oldRecordStart)
-        ? records.indexAt(tokenChange.oldEnd - 1) + 1
+        ? records.indexAt(tokenChange.oldEnd - 1, oldRecordStart, oldRecordEnd) + 1
         : oldRecordStart;
       let stableSuffix = oldRecordEnd - changedOldEnd;
       const suffixOldStart = stableSuffix > 0 ? records.start(changedOldEnd) : -1;
@@ -214,8 +214,7 @@ export class BlockScanner {
         newRecordEnd: newRecordEnd - stableSuffix,
         offsetDelta,
         oldRecordEnd: oldRecordEnd - stableSuffix,
-        // A matching prefix block can still have looked ahead into the edit.
-        rebuildStart: Math.min(oldRecordStart, records.findAffected(changedSpan.start + 1)),
+        rebuildStart: oldRecordStart,
         tokenChange,
       };
     }
@@ -380,9 +379,7 @@ class BlockRecords {
     return low;
   }
 
-  indexAt(token: number): number {
-    let low = 0;
-    let high = this.length;
+  indexAt(token: number, low = 0, high = this.length): number {
     while (low < high) {
       const middle = (low + high) >>> 1;
       if (this.#fields[middle * BlockRecordField.Stride + BlockRecordField.TokenEnd] <= token) {
