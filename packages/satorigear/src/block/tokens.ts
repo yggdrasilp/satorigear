@@ -193,20 +193,24 @@ export class BlockTokenStream implements DefinitionLookup {
     }
     // Stable prefix and suffix keys matched above, so only the narrowed ranges can change membership.
     let membershipChanges: Set<string> | undefined;
-    const removedEnd = this.#meta.indexAt(oldEnd);
-    for (let index = this.#meta.indexAt(oldStart); index < removedEnd; index++) {
-      const key = this.#meta.entries[index].definitionKey;
-      if (key !== void 0 && this.#updateDefinitionCount(key, -1)) {
-        membershipChanges ??= new Set();
-        membershipChanges.add(key);
+    if (this.hasDefinitions()) {
+      const removedEnd = this.#meta.indexAt(oldEnd);
+      for (let index = this.#meta.indexAt(oldStart); index < removedEnd; index++) {
+        const key = this.#meta.entries[index].definitionKey;
+        if (key !== void 0 && this.#updateDefinitionCount(key, -1)) {
+          membershipChanges ??= new Set();
+          membershipChanges.add(key);
+        }
       }
     }
-    const addedEnd = replacement.#meta.indexAt(newEnd - start);
-    for (let index = replacement.#meta.indexAt(oldStart - start); index < addedEnd; index++) {
-      const key = replacement.#meta.entries[index].definitionKey;
-      if (key !== void 0 && this.#updateDefinitionCount(key, 1) && !membershipChanges?.delete(key)) {
-        membershipChanges ??= new Set();
-        membershipChanges.add(key);
+    if (replacement.hasDefinitions()) {
+      const addedEnd = replacement.#meta.indexAt(newEnd - start);
+      for (let index = replacement.#meta.indexAt(oldStart - start); index < addedEnd; index++) {
+        const key = replacement.#meta.entries[index].definitionKey;
+        if (key !== void 0 && this.#updateDefinitionCount(key, 1) && !membershipChanges?.delete(key)) {
+          membershipChanges ??= new Set();
+          membershipChanges.add(key);
+        }
       }
     }
     const change: BlockTokenChange = {
@@ -279,8 +283,11 @@ export class BlockTokenStream implements DefinitionLookup {
     return (
       this.kind(index) === next.kind(nextIndex) &&
       this.start(index) + delta === next.start(nextIndex) &&
-      this.end(index) + delta === next.end(nextIndex) &&
-      this.#meta.at(index)?.definitionKey === next.#meta.at(nextIndex)?.definitionKey
+      this.end(index) + delta === next.end(nextIndex) && (
+        !this.hasDefinitions() &&
+        !next.hasDefinitions() ||
+        this.#meta.at(index)?.definitionKey === next.#meta.at(nextIndex)?.definitionKey
+      )
     );
   }
 
