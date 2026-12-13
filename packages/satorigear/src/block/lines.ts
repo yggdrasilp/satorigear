@@ -230,22 +230,11 @@ export class BlockLines implements SourceLocator {
   scan(source: string): string {
     this.#sourceLength = source.length;
     const fields = growLineFields(this.#fields, getLineCapacity(source.length) * BlockLineField.Stride);
-    let result: ScanningResult;
-    if (ScratchView.supports) {
-      const scanned = Latin1.scan(source, fields);
-      source = scanned.source;
-      result = scanned;
-    }
-    else {
-      // Index0 jumps between line endings with `.indexOf()` and never inspects intermediate
-      // characters, so normalize literal NUL upfront instead of piggybacking on the line scan.
-      source = source.replaceAll("\0", "\uFFFD");
-      result = Index0.scan(source, fields, 0);
-    }
-    this.#fields = result.fields;
-    this.#length = result.length;
-    this.#normalized = result.normalized;
-    return source;
+    const scanned = Latin1.scan(source, fields);
+    this.#fields = scanned.fields;
+    this.#length = scanned.length;
+    this.#normalized = scanned.normalized;
+    return scanned.source;
   }
 
   get length(): number {

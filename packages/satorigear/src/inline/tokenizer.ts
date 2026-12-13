@@ -256,7 +256,7 @@ function create(rules: readonly InlineScanRule[], scanAllLineFeeds?: boolean): I
 
   const markers = scanAllLineFeeds ? codes.slice() : codes.filter((code) => code !== Character.LineFeed);
   const chars = String.fromCharCode(...markers.sort((a, b) => a - b));
-  const masks = ScratchView.supports && codes.every((code) => code >= 0 && code <= 0xff)
+  const masks = codes.every((code) => code >= 0 && code <= 0xff)
     ? createMasks(chars)
     : void 0;
 
