@@ -50,9 +50,7 @@ export class BlockScanner {
   }
 
   startsInterruptingBlock(source: string, lines: BlockLines, index: number, offset: number): boolean {
-    return offset >= 0
-      && this.#profile.interrupts[source.charCodeAt(offset)]?.(source, lines, index, offset)
-      || false;
+    return offset >= 0 && this.#profile.interrupts[source.charCodeAt(offset)]?.(source, lines, index, offset) || false;
   }
 
   endsWithParagraphLeaf(source: string, lines: BlockLines, index: number): boolean {
@@ -131,9 +129,6 @@ export class BlockScanner {
 
   scan(source: string): string {
     source = this.#lines.scan(source);
-    this.records.length = 0;
-    this.tokens.reset();
-    this.#lookaheadEnd = 0;
     this.#scan(source, this.#lines, this.tokens, this.records);
     return source;
   }
