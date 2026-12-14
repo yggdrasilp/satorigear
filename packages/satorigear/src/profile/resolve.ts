@@ -159,7 +159,7 @@ function matchedReferenceEnd(
       source.slice(inlineTokenEnd(tokens, open), inlineTokenStart(tokens, close)),
     );
   }
-  return definitions.hasDefinition(identifier) ? suffixEnd : -1;
+  return identifier && definitions.hasDefinition(identifier) ? suffixEnd : -1;
 }
 
 // Physical mates remain stable when reference suffixes consume tokens or nested links become literal.
