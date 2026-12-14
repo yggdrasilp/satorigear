@@ -160,9 +160,9 @@ export function createBlockProfile(features: readonly SyntaxFeature[]): BlockPro
     }
   }
 
-  // Spread materializes missing codes as undefined in the dispatch tables.
+  // Spread materializes missing entries as undefined in the dispatch tables.
   return {
-    builds,
+    builds: [...builds],
     fallback,
     unwraps: [...unwraps],
     interrupts: [...interrupts],

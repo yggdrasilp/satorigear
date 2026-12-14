@@ -72,9 +72,10 @@ export function createInlineProfile(
     }
   }
 
+  // Spread materializes missing entries as undefined in the dispatch tables.
   return {
-    builds,
-    resolve: createInlineResolver(resolverOptions, delimiters),
+    builds: [...builds],
+    resolve: createInlineResolver(resolverOptions, [...delimiters]),
     tokenize: createInlineTokenizer(scanRules, resolverOptions.breaks),
   };
 }
